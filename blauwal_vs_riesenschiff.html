@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Blauwal vs. Riesenschiff</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(160deg, #0369a1 0%, #0c4a6e 50%, #082f49 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        .game-wrapper {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* Kopfleiste / HUD */
+        #hud {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: rgba(8, 47, 73, 0.72);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(125, 211, 252, 0.35);
+            border-radius: 20px;
+            padding: 10px 18px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        #hearts-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .heart {
+            font-size: 1.35rem;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .heart.lost {
+            opacity: 0.22;
+            transform: scale(0.8);
+            filter: grayscale(1);
+        }
+
+        .stat-pill {
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(125, 211, 252, 0.3);
+            border-radius: 14px;
+            padding: 5px 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .stat-value {
+            color: #fde047;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Turbo-Anzeige */
+        .turbo-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(125, 211, 252, 0.3);
+            border-radius: 14px;
+            padding: 5px 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .turbo-track {
+            width: 82px;
+            height: 11px;
+            background: rgba(15, 23, 42, 0.65);
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        #turbo-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #38bdf8, #fde047);
+            border-radius: 999px;
+            transition: width 0.08s linear;
+        }
+
+        /* Spielfeld-Container */
+        #game-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            min-height: 300px;
+            max-height: 550px;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+            border: 4px solid rgba(125, 211, 252, 0.45);
+            background: #0284c7;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Overlays */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(8, 47, 73, 0.62);
+            backdrop-filter: blur(6px);
+            padding: 18px;
+            text-align: center;
+            transition: opacity 0.25s ease;
+            z-index: 10;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .card {
+            background: linear-gradient(180deg, rgba(240, 249, 255, 0.97), rgba(224, 242, 254, 0.95));
+            color: #0f172a;
+            border-radius: 24px;
+            padding: 22px 26px;
+            max-width: 490px;
+            width: 94%;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+            border: 3px solid #38bdf8;
+        }
+
+        .card h1 {
+            font-size: clamp(1.35rem, 3.2vw, 1.95rem);
+            color: #0369a1;
+            margin-bottom: 8px;
+        }
+
+        .card p {
+            font-size: clamp(0.9rem, 2vw, 1.02rem);
+            line-height: 1.45;
+            color: #334155;
+            margin-bottom: 14px;
+        }
+
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+            text-align: left;
+            font-size: 0.86rem;
+        }
+
+        .tip-item {
+            background: #bae6fd;
+            border-radius: 12px;
+            padding: 7px 10px;
+            color: #0c4a6e;
+            font-weight: 600;
+        }
+
+        .score-summary {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .summary-box {
+            background: #ffffff;
+            border: 2px solid #7dd3fc;
+            border-radius: 14px;
+            padding: 8px 16px;
+            min-width: 100px;
+        }
+
+        .summary-label {
+            font-size: 0.76rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .summary-num {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #0369a1;
+        }
+
+        /* Steuerungs-Leiste außerhalb der Canvas */
+        .controls-bar {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 4px 0;
+        }
+
+        .game-btn {
+            font-family: inherit;
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #ffffff;
+            border: none;
+            border-radius: 18px;
+            padding: 13px 22px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 10px 20px rgba(0, 0, 0, 0.22);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+            min-width: 132px;
+        }
+
+        .game-btn:active,
+        .game-btn.pressed {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.22);
+        }
+
+        .btn-primary {
+            background: linear-gradient(180deg, #0ea5e9, #0369a1);
+            border: 2px solid #bae6fd;
+            min-width: 185px;
+        }
+
+        .btn-move {
+            background: linear-gradient(180deg, #38bdf8, #0284c7);
+            border: 2px solid #e0f2fe;
+            flex: 1 1 110px;
+            max-width: 155px;
+            min-width: 105px;
+            padding: 12px 14px;
+        }
+
+        .btn-turbo {
+            background: linear-gradient(180deg, #f59e0b, #d97706);
+            border: 2px solid #fef08a;
+            flex: 1 1 165px;
+            max-width: 230px;
+        }
+
+        .btn-turbo.active-boost {
+            background: linear-gradient(180deg, #fde047, #f59e0b);
+            color: #0f172a;
+            box-shadow: 0 0 22px rgba(253, 224, 71, 0.85), 0 4px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .btn-attack {
+            background: linear-gradient(180deg, #ef4444, #b91c1c);
+            border: 2px solid #fecaca;
+            flex: 1 1 155px;
+            max-width: 210px;
+        }
+
+        .btn-attack.cooldown {
+            background: linear-gradient(180deg, #64748b, #475569);
+            border-color: #cbd5e1;
+            opacity: 0.78;
+        }
+
+        .btn-sound {
+            background: linear-gradient(180deg, #6366f1, #4338ca);
+            border: 2px solid #c7d2fe;
+            min-width: 56px;
+            padding: 13px 16px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 8px;
+            }
+            #hud {
+                padding: 8px 12px;
+                border-radius: 16px;
+            }
+            .tips-grid {
+                grid-template-columns: 1fr;
+            }
+            .game-btn {
+                padding: 12px 14px;
+                font-size: 0.95rem;
+                min-width: 105px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <!-- HUD -->
+        <div id="hud">
+            <div class="hud-group">
+                <div id="hearts-container" aria-label="Leben"></div>
+                <div class="turbo-bar-wrap" title="Turbo-Energie">
+                    ⚡
+                    <div class="turbo-track">
+                        <div id="turbo-fill"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="hud-group">
+                <div class="stat-pill">🦪 <span id="pearls-display" class="stat-value">0</span></div>
+                <div class="stat-pill">🌊 <span id="score-display" class="stat-value">0</span> m</div>
+                <div class="stat-pill">🏆 <span id="highscore-display" class="stat-value">0</span> m</div>
+            </div>
+        </div>
+
+        <!-- Spielfeld -->
+        <div id="game-container">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Start-Overlay -->
+            <div id="start-overlay" class="overlay">
+                <div class="card">
+                    <h1>🐋 Blauwal vs. Riesenschiff</h1>
+                    <p>Die Menschen auf dem gigantischen, langsamen Schiff wollen dich fangen – aber du bist als Blauwal <strong>viel, viel schneller</strong> als sie!</p>
+                    <div class="tips-grid">
+                        <div class="tip-item">⬆️⬇️⬅️➡️ <strong>Pfeile / WASD:</strong> Hoch, runter, vor & rückwärts!</div>
+                        <div class="tip-item">⚡ <strong>Leertaste:</strong> Super-Turbo aktivieren!</div>
+                        <div class="tip-item">💥 <strong>F / Angreifen:</strong> Wasser-Schockwelle gegen Schiff & Schüsse!</div>
+                        <div class="tip-item">🌊 <strong>Tsunamis & Perlen:</strong> Wellen spülen das Schiff weg!</div>
+                    </div>
+                    <button id="start-btn" class="game-btn btn-primary">🌊 Los schwimmen!</button>
+                </div>
+            </div>
+
+            <!-- Game-Over-Overlay -->
+            <div id="gameover-overlay" class="overlay hidden">
+                <div class="card">
+                    <h1>🚢 Getroffen!</h1>
+                    <p>Das Riesenschiff hat dich diesmal erwischt. Tauche direkt wieder ab und zeig ihnen, wie schnell du bist!</p>
+                    <div class="score-summary">
+                        <div class="summary-box">
+                            <div class="summary-label">Distanz</div>
+                            <div id="final-score" class="summary-num">0 m</div>
+                        </div>
+                        <div class="summary-box">
+                            <div class="summary-label">Rekord</div>
+                            <div id="final-highscore" class="summary-num">0 m</div>
+                        </div>
+                        <div class="summary-box">
+                            <div class="summary-label">Perlen</div>
+                            <div id="final-pearls" class="summary-num">0</div>
+                        </div>
+                    </div>
+                    <button id="restart-btn" class="game-btn btn-primary">🔄 Nochmal spielen</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Steuerungs-Buttons außerhalb der Canvas -->
+        <div class="controls-bar">
+            <button id="left-btn" class="game-btn btn-move">⬅️ Rückwärts</button>
+            <button id="right-btn" class="game-btn btn-move">➡️ Vorwärts</button>
+            <button id="up-btn" class="game-btn btn-move">⬆️ Hoch</button>
+            <button id="down-btn" class="game-btn btn-move">⬇️ Runter</button>
+            <button id="attack-btn" class="game-btn btn-attack">💥 Angreifen</button>
+            <button id="turbo-btn" class="game-btn btn-turbo">⚡ Super-Turbo</button>
+            <button id="sound-btn" class="game-btn btn-sound" title="Ton an/aus" aria-label="Ton umschalten">🔊</button>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // --- DOM-Referenzen ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('game-container');
+        const heartsContainer = document.getElementById('hearts-container');
+        const turboFill = document.getElementById('turbo-fill');
+        const pearlsDisplay = document.getElementById('pearls-display');
+        const scoreDisplay = document.getElementById('score-display');
+        const highscoreDisplay = document.getElementById('highscore-display');
+        const startOverlay = document.getElementById('start-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalHighscoreEl = document.getElementById('final-highscore');
+        const finalPearlsEl = document.getElementById('final-pearls');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const leftBtn = document.getElementById('left-btn');
+        const rightBtn = document.getElementById('right-btn');
+        const upBtn = document.getElementById('up-btn');
+        const downBtn = document.getElementById('down-btn');
+        const attackBtn = document.getElementById('attack-btn');
+        const turboBtn = document.getElementById('turbo-btn');
+        const soundBtn = document.getElementById('sound-btn');
+
+        // --- Spielkonstanten ---
+        const STARTING_LIVES = 5;
+        const MAX_LIVES = 8;
+        const BASE_SPEED = 490;
+        const BOOST_MULT = 1.68;
+
+        // --- Zustand ---
+        let width = 880;
+        let height = 495;
+        let surfaceY = 152;
+        let seabedY = 445;
+
+        let gameState = 'START'; // 'START' | 'PLAYING' | 'GAMEOVER'
+        let lives = STARTING_LIVES;
+        let score = 0;
+        let pearlsCollected = 0;
+        let highScore = 0;
+        let soundEnabled = true;
+
+        try {
+            const saved = localStorage.getItem('blauwal_flucht_highscore');
+            if (saved) highScore = parseInt(saved, 10) || 0;
+        } catch (e) {
+            // localStorage ggf. im iFrame nicht erlaubt
+        }
+        highscoreDisplay.textContent = highScore;
+
+        let currentSpeed = BASE_SPEED;
+        let timeElapsed = 0;
+        let waveTime = 0;
+        let lastTimestamp = 0;
+        let screenShake = 0;
+        let bgScroll = 0;
+
+        // Timer
+        let harpoonTimer = 1.6;
+        let cannonTimer = 2.3;
+        let tsunamiTimer = 6.5;
+        let pearlTimer = 1.8;
+        let bubbleTrailTimer = 0;
+        let smokeTimer = 0;
+        let spoutTimer = 0;
+
+        // Objekt-Arrays
+        let harpoons = [];
+        let cannonballs = [];
+        let tsunamis = [];
+        let pearls = [];
+        let whaleBlasts = [];
+        let particles = [];
+        let smokePuffs = [];
+        let floatingTexts = [];
+        let clouds = [];
+        let sunRays = [];
+        let seaweeds = [];
+        let shipsDefeated = 0;
+
+        // Eingaben
+        const keys = {
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+            turbo: false
+        };
+        let pointerActive = false;
+        let pointerTargetX = 520;
+        let pointerTargetY = 260;
+
+        // --- Blauwal (Spieler) ---
+        const whale = {
+            x: 540,
+            baseX: 540,
+            y: 270,
+            vx: 0,
+            vy: 0,
+            facing: 1, // 1 = vorwärts (rechts), -1 = rückwärts (links)
+            tilt: 0,
+            tailPhase: 0,
+            turboEnergy: 100,
+            isBoosting: false,
+            invincibleTimer: 0,
+            attackCooldown: 0,
+            attackAnimTimer: 0
+        };
+
+        // --- Noch größeres, langsames Mega-Schiff der Menschen ---
+        const ship = {
+            x: 185,
+            baseX: 185,
+            scale: 1.18, // Ein bisschen größer gemacht!
+            bobPhase: 0,
+            aimCycle: 0,
+            lagOffset: 0,
+            tsunamiLift: 0,
+            tsunamiTilt: 0,
+            tsunamiPush: 0,
+            cautionTimer: 0,
+            hp: 10,
+            maxHp: 10,
+            hitFlash: 0,
+            sunkTimer: 0,
+            cannonOffsets: [-88, -44, 0, 44, 88], // 5 große Kanonen entlang des Riesenrumpfs
+            cannonFlashes: [0, 0, 0, 0, 0]
+        };
+
+        // --- Web Audio API Synthesizer (keine externen Sound-URLs) ---
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!soundEnabled) return null;
+            try {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                return audioCtx;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playTone(fStart, fEnd, dur, type = 'sine', vol = 0.13) {
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const now = ac.currentTime;
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(fStart, now);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + dur);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(now);
+                osc.stop(now + dur);
+            } catch (e) {
+                // Audio-Fehler ignorieren
+            }
+        }
+
+        function playHarpoonSound() {
+            playTone(540, 190, 0.14, 'sawtooth', 0.08);
+        }
+
+        function playCannonSound() {
+            playTone(135, 38, 0.28, 'sawtooth', 0.17);
+            playTone(90, 32, 0.24, 'triangle', 0.14);
+        }
+
+        function playTsunamiSound() {
+            playTone(95, 220, 0.45, 'sine', 0.12);
+            setTimeout(() => playTone(180, 75, 0.55, 'triangle', 0.1), 220);
+        }
+
+        function playPearlSound(isGold) {
+            playTone(580, 920, 0.12, 'sine', 0.13);
+            if (isGold) {
+                setTimeout(() => playTone(920, 1380, 0.18, 'triangle', 0.14), 70);
+            }
+        }
+
+        function playHitSound() {
+            playTone(210, 65, 0.28, 'sawtooth', 0.16);
+        }
+
+        function playAttackSound() {
+            playTone(220, 640, 0.16, 'triangle', 0.16);
+            setTimeout(() => playTone(480, 180, 0.18, 'sine', 0.14), 60);
+        }
+
+        function playShipHitSound() {
+            playTone(150, 48, 0.24, 'sawtooth', 0.18);
+            playTone(320, 110, 0.15, 'square', 0.09);
+        }
+
+        function playShipSinkSound() {
+            playTone(280, 560, 0.18, 'triangle', 0.16);
+            setTimeout(() => playTone(420, 840, 0.22, 'triangle', 0.16), 110);
+            setTimeout(() => playTone(620, 1120, 0.32, 'sine', 0.17), 230);
+        }
+
+        function playGameOverSound() {
+            playTone(260, 120, 0.25, 'sawtooth', 0.14);
+            setTimeout(() => playTone(140, 65, 0.42, 'sawtooth', 0.14), 220);
+        }
+
+        // --- Dekoration & Canvas-Größe ---
+        function initDecorations() {
+            clouds = [];
+            for (let i = 0; i < 6; i++) {
+                clouds.push({
+                    x: Math.random() * 1200,
+                    y: 22 + Math.random() * 58,
+                    scale: 0.65 + Math.random() * 0.65,
+                    speed: 14 + Math.random() * 14
+                });
+            }
+
+            sunRays = [];
+            for (let i = 0; i < 6; i++) {
+                sunRays.push({
+                    x: 110 + i * 190,
+                    width: 48 + Math.random() * 44,
+                    alpha: 0.05 + Math.random() * 0.05
+                });
+            }
+
+            seaweeds = [];
+            for (let i = 0; i < 16; i++) {
+                seaweeds.push({
+                    x: i * 95 + Math.random() * 35,
+                    height: 36 + Math.random() * 48,
+                    phase: Math.random() * Math.PI * 2,
+                    color: i % 2 === 0 ? '#0f766e' : '#115e59'
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = Math.max(320, Math.floor(rect.width));
+            height = Math.max(240, Math.floor(rect.height));
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Etwas mehr Platz für Himmel & das noch größere Mega-Schiff
+            surfaceY = Math.floor(height * 0.32);
+            seabedY = Math.floor(height * 0.90);
+
+            // Boot ist jetzt ein bisschen größer (~20% größer als zuvor)
+            ship.scale = Math.max(0.76, Math.min(1.24, width / 710));
+            ship.baseX = Math.max(122, Math.min(width * 0.22, 215));
+            whale.baseX = Math.max(width * 0.58, ship.baseX + 205 * ship.scale);
+
+            if (gameState === 'START') {
+                whale.x = whale.baseX;
+                whale.y = surfaceY + (seabedY - surfaceY) * 0.5;
+                ship.x = ship.baseX;
+            } else {
+                whale.x = Math.max(68, Math.min(width - 68, whale.x));
+                whale.y = Math.max(surfaceY + 28, Math.min(seabedY - 26, whale.y));
+            }
+
+            if (clouds.length === 0) initDecorations();
+        }
+
+        // --- UI-Updates ---
+        function updateHeartsUI() {
+            heartsContainer.innerHTML = '';
+            const totalSlots = Math.max(STARTING_LIVES, lives);
+            for (let i = 0; i < totalSlots; i++) {
+                const span = document.createElement('span');
+                span.className = 'heart' + (i >= lives ? ' lost' : '');
+                span.textContent = '❤️';
+                heartsContainer.appendChild(span);
+            }
+        }
+
+        function updateTurboUI() {
+            turboFill.style.width = `${Math.max(0, Math.min(100, whale.turboEnergy))}%`;
+            if (whale.isBoosting) {
+                turboBtn.classList.add('active-boost');
+            } else {
+                turboBtn.classList.remove('active-boost');
+            }
+        }
+
+        function updateAttackButtonUI() {
+            if (whale.attackCooldown > 0) {
+                attackBtn.classList.add('cooldown');
+                attackBtn.textContent = `⏳ ${whale.attackCooldown.toFixed(1)}s`;
+            } else {
+                attackBtn.classList.remove('cooldown');
+                attackBtn.textContent = '💥 Angreifen';
+            }
+        }
+
+        // --- Partikel & Effekte ---
+        function spawnBubbles(x, y, count = 3, vxBase = -110) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    type: 'bubble',
+                    x: x + (Math.random() - 0.5) * 16,
+                    y: y + (Math.random() - 0.5) * 16,
+                    vx: vxBase - Math.random() * 80,
+                    vy: -25 - Math.random() * 55,
+                    size: 2.5 + Math.random() * 4.5,
+                    color: 'rgba(224, 242, 254, 0.8)',
+                    life: 0.5 + Math.random() * 0.45,
+                    maxLife: 0.95
+                });
+            }
+        }
+
+        function spawnSplash(x, y, count = 10, color = '#e0f2fe') {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = 70 + Math.random() * 190;
+                particles.push({
+                    type: 'spark',
+                    x,
+                    y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd - 40,
+                    size: 3 + Math.random() * 4,
+                    color,
+                    life: 0.35 + Math.random() * 0.3,
+                    maxLife: 0.65
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#fde047') {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                life: 1.05,
+                maxLife: 1.05
+            });
+        }
+
+        // --- Angriff des Blauwals ---
+        function triggerWhaleAttack() {
+            if (gameState !== 'PLAYING' || whale.attackCooldown > 0) return;
+
+            whale.attackCooldown = 0.65;
+            whale.attackAnimTimer = 0.32;
+            playAttackSound();
+            screenShake = Math.max(screenShake, 5.5);
+
+            // Zielt automatisch mit einer großen Wasser-Schockwelle Richtung Mega-Schiff
+            const targetX = ship.x + 28 * ship.scale;
+            const targetY = surfaceY + 2 * ship.scale;
+            const dx = targetX - whale.x;
+            const dy = targetY - whale.y;
+            const dist = Math.max(1, Math.hypot(dx, dy));
+            const blastSpeed = 860;
+            const dirX = dx >= 0 ? 1 : -1;
+
+            whaleBlasts.push({
+                x: whale.x + dirX * 32,
+                y: whale.y,
+                vx: (dx / dist) * blastSpeed,
+                vy: (dy / dist) * blastSpeed,
+                radius: 34,
+                damage: 2,
+                angle: Math.atan2(dy, dx),
+                life: 1.55
+            });
+
+            spawnSplash(whale.x + dirX * 24, whale.y, 18, '#7dd3fc');
+            spawnBubbles(whale.x + dirX * 28, whale.y, 8, dirX * 200);
+            updateAttackButtonUI();
+        }
+
+        // --- Spawner ---
+        function spawnHarpoonFromShip() {
+            const sc = ship.scale;
+            const startX = ship.x + 98 * sc;
+            const startY = surfaceY - 38 * sc;
+            const targetX = whale.x + (Math.random() - 0.5) * 45;
+            const targetY = whale.y + (Math.random() - 0.5) * 40;
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const dist = Math.max(1, Math.hypot(dx, dy));
+            const speed = 365 + Math.min(145, timeElapsed * 2.2);
+
+            harpoons.push({
+                x: startX,
+                y: startY,
+                vx: (dx / dist) * speed,
+                vy: (dy / dist) * speed,
+                angle: Math.atan2(dy, dx),
+                life: 3.4
+            });
+            playHarpoonSound();
+        }
+
+        function spawnCannonballFromShip() {
+            const sc = ship.scale;
+            const count = Math.random() < 0.45 ? 2 : 1;
+            const used = new Set();
+
+            for (let n = 0; n < count; n++) {
+                let idx = Math.floor(Math.random() * ship.cannonOffsets.length);
+                while (used.has(idx) && used.size < ship.cannonOffsets.length) {
+                    idx = (idx + 1) % ship.cannonOffsets.length;
+                }
+                used.add(idx);
+
+                const localX = ship.cannonOffsets[idx];
+                const startX = ship.x + (localX + 18) * sc;
+                const startY = surfaceY - 11 * sc;
+
+                ship.cannonFlashes[idx] = 0.25;
+                smokePuffs.push({
+                    x: startX + 8 * sc,
+                    y: startY,
+                    vx: 35 + Math.random() * 25,
+                    vy: -18 - Math.random() * 14,
+                    size: 11 * sc,
+                    life: 0.75,
+                    maxLife: 0.75
+                });
+
+                const speedX = 330 + Math.random() * 150;
+                const speedY = -95 + Math.random() * 95;
+                cannonballs.push({
+                    x: startX,
+                    y: startY,
+                    vx: speedX,
+                    vy: speedY,
+                    radius: 10.5,
+                    inWater: false,
+                    life: 4.5
+                });
+            }
+
+            playCannonSound();
+            screenShake = Math.max(screenShake, 3.5);
+        }
+
+        function spawnTsunami() {
+            const waveHeight = 82 + Math.random() * 26;
+            tsunamis.push({
+                x: width + 180,
+                width: 175,
+                height: waveHeight,
+                speed: 255 + Math.random() * 55,
+                hitShip: false,
+                dodgedByWhale: false
+            });
+            playTsunamiSound();
+            addFloatingText(width - 140, surfaceY - 45, '🌊 TSUNAMI KOMMT!', '#7dd3fc');
+        }
+
+        function spawnPearl() {
+            const isGold = Math.random() < 0.22;
+            const y = surfaceY + 45 + Math.random() * (seabedY - surfaceY - 85);
+            pearls.push({
+                x: width + 45,
+                y,
+                baseY: y,
+                radius: isGold ? 15 : 12,
+                isGold,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        // --- Spielstart & Game Over ---
+        function startGame() {
+            ensureAudio();
+            gameState = 'PLAYING';
+            lives = STARTING_LIVES;
+            score = 0;
+            pearlsCollected = 0;
+            timeElapsed = 0;
+            screenShake = 0;
+
+            harpoons = [];
+            cannonballs = [];
+            tsunamis = [];
+            pearls = [];
+            whaleBlasts = [];
+            particles = [];
+            smokePuffs = [];
+            floatingTexts = [];
+            shipsDefeated = 0;
+
+            harpoonTimer = 1.6;
+            cannonTimer = 2.3;
+            tsunamiTimer = 6.5;
+            pearlTimer = 1.8;
+
+            whale.x = whale.baseX;
+            whale.y = surfaceY + (seabedY - surfaceY) * 0.52;
+            whale.vx = 0;
+            whale.vy = 0;
+            whale.facing = 1;
+            whale.tilt = 0;
+            whale.turboEnergy = 100;
+            whale.isBoosting = false;
+            whale.invincibleTimer = 0;
+            whale.attackCooldown = 0;
+            whale.attackAnimTimer = 0;
+
+            ship.x = ship.baseX;
+            ship.lagOffset = 0;
+            ship.tsunamiLift = 0;
+            ship.tsunamiTilt = 0;
+            ship.tsunamiPush = 0;
+            ship.cautionTimer = 0;
+            ship.hp = ship.maxHp;
+            ship.hitFlash = 0;
+            ship.sunkTimer = 0;
+            ship.cannonFlashes = [0, 0, 0, 0, 0];
+
+            scoreDisplay.textContent = '0';
+            pearlsDisplay.textContent = '0';
+            updateHeartsUI();
+            updateTurboUI();
+            updateAttackButtonUI();
+
+            startOverlay.classList.add('hidden');
+            gameoverOverlay.classList.add('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            playGameOverSound();
+            const finalMeters = Math.floor(score);
+            if (finalMeters > highScore) {
+                highScore = finalMeters;
+                highscoreDisplay.textContent = highScore;
+                try {
+                    localStorage.setItem('blauwal_flucht_highscore', String(highScore));
+                } catch (e) {
+                    // ignorieren
+                }
+            }
+            finalScoreEl.textContent = `${finalMeters} m`;
+            finalHighscoreEl.textContent = `${highScore} m`;
+            finalPearlsEl.textContent = String(pearlsCollected);
+            gameoverOverlay.classList.remove('hidden');
+        }
+
+        function damageWhale(msg = '-1 ❤️') {
+            if (whale.invincibleTimer > 0) return;
+            lives -= 1;
+            updateHeartsUI();
+            whale.invincibleTimer = 1.25;
+            screenShake = 11;
+            playHitSound();
+            spawnSplash(whale.x, whale.y, 16, '#f87171');
+            addFloatingText(whale.x, whale.y - 36, msg, '#f87171');
+            if (lives <= 0) {
+                triggerGameOver();
+            }
+        }
+
+        // --- Update-Logik ---
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                if (p.type === 'spark') p.vy += 320 * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = smokePuffs.length - 1; i >= 0; i--) {
+                const s = smokePuffs[i];
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.size += 12 * dt;
+                s.life -= dt;
+                if (s.life <= 0) smokePuffs.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 48 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function update(dt) {
+            waveTime += dt;
+
+            for (const c of clouds) {
+                c.x -= c.speed * dt;
+                if (c.x < -140) c.x = width + 140;
+            }
+
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - dt * 28);
+            }
+
+            ship.bobPhase += dt * 2.1;
+            for (let i = 0; i < ship.cannonFlashes.length; i++) {
+                if (ship.cannonFlashes[i] > 0) {
+                    ship.cannonFlashes[i] = Math.max(0, ship.cannonFlashes[i] - dt);
+                }
+            }
+
+            // Schiff-Rauchwolken aus beiden riesigen Schornsteinen
+            smokeTimer -= dt;
+            if (smokeTimer <= 0 && ship.sunkTimer <= 0) {
+                const sc = ship.scale;
+                smokePuffs.push({
+                    x: ship.x - 44 * sc,
+                    y: surfaceY - 122 * sc,
+                    vx: -42 - Math.random() * 25,
+                    vy: -24 - Math.random() * 14,
+                    size: 13 * sc,
+                    life: 1.35,
+                    maxLife: 1.35
+                });
+                smokePuffs.push({
+                    x: ship.x + 22 * sc,
+                    y: surfaceY - 118 * sc,
+                    vx: -42 - Math.random() * 25,
+                    vy: -24 - Math.random() * 14,
+                    size: 12 * sc,
+                    life: 1.35,
+                    maxLife: 1.35
+                });
+                smokeTimer = 0.24;
+            }
+
+            if (gameState !== 'PLAYING') {
+                bgScroll += 130 * dt;
+                whale.tailPhase += dt * 7;
+                updateParticles(dt);
+                return;
+            }
+
+            // --- PLAYING ---
+            timeElapsed += dt;
+
+            // Super-Turbo
+            const wantsTurbo = keys.turbo && whale.turboEnergy > 2;
+            whale.isBoosting = wantsTurbo;
+            if (whale.isBoosting) {
+                whale.turboEnergy = Math.max(0, whale.turboEnergy - 32 * dt);
+            } else {
+                whale.turboEnergy = Math.min(100, whale.turboEnergy + 16 * dt);
+            }
+            updateTurboUI();
+
+            currentSpeed = (BASE_SPEED + Math.min(180, timeElapsed * 3.5)) * (whale.isBoosting ? BOOST_MULT : 1);
+            const swimmingBackwards = keys.left && !keys.right;
+            bgScroll += (swimmingBackwards ? -currentSpeed * 0.35 : currentSpeed) * dt;
+            score += (currentSpeed * dt) / 28;
+            scoreDisplay.textContent = String(Math.floor(score));
+
+            // Blauwal-Steuerung (hoch, runter, vorwärts & rückwärts)
+            const moveSpeedY = whale.isBoosting ? 430 : 340;
+            const moveSpeedX = whale.isBoosting ? 500 : 390;
+            let targetVy = 0;
+            let targetVx = 0;
+
+            if (keys.up) targetVy -= moveSpeedY;
+            if (keys.down) targetVy += moveSpeedY;
+            if (keys.left) targetVx -= moveSpeedX;
+            if (keys.right) targetVx += moveSpeedX;
+
+            if (pointerActive && !keys.up && !keys.down && !keys.left && !keys.right) {
+                const dy = pointerTargetY - whale.y;
+                const dx = pointerTargetX - whale.x;
+                if (Math.abs(dy) > 6) {
+                    targetVy = Math.max(-moveSpeedY, Math.min(moveSpeedY, dy * 6));
+                }
+                if (Math.abs(dx) > 10) {
+                    targetVx = Math.max(-moveSpeedX, Math.min(moveSpeedX, dx * 5));
+                }
+            }
+
+            whale.vy += (targetVy - whale.vy) * Math.min(1, dt * 11);
+            whale.vx += (targetVx - whale.vx) * Math.min(1, dt * 12);
+            whale.y += whale.vy * dt;
+            whale.x += whale.vx * dt;
+
+            // Freies Rückwärtsschwimmen bis zum linken Rand (taucht sanft unter dem Riesenschiff durch)
+            const underShip = ship.sunkTimer <= 0 &&
+                whale.x > ship.x - 135 * ship.scale &&
+                whale.x < ship.x + 135 * ship.scale;
+            const minY = underShip ? surfaceY + 42 * ship.scale : surfaceY + 22;
+            const maxY = seabedY - 26;
+            const minX = 68;
+            const maxX = width - 68;
+
+            if (whale.y < minY) {
+                whale.y = minY;
+                whale.vy = 0;
+            } else if (whale.y > maxY) {
+                whale.y = maxY;
+                whale.vy = 0;
+            }
+
+            if (whale.x < minX) {
+                whale.x = minX;
+                whale.vx = 0;
+            } else if (whale.x > maxX) {
+                whale.x = maxX;
+                whale.vx = 0;
+            }
+
+            // Blickrichtung sofort beim Rückwärts- oder Vorwärtsschwimmen drehen
+            if (keys.left || whale.vx < -20) {
+                whale.facing = -1;
+            } else if (keys.right || whale.vx > 20) {
+                whale.facing = 1;
+            }
+
+            const desiredTilt = Math.max(-0.34, Math.min(0.34, (whale.vy / 650) * whale.facing));
+            whale.tilt += (desiredTilt - whale.tilt) * Math.min(1, dt * 10);
+            whale.tailPhase += dt * (whale.isBoosting ? 18 : 11);
+
+            // Wasserfontäne an der Oberfläche
+            if (whale.y <= surfaceY + 42) {
+                spoutTimer -= dt;
+                if (spoutTimer <= 0) {
+                    for (let i = 0; i < 4; i++) {
+                        particles.push({
+                            type: 'spark',
+                            x: whale.x + 14 * whale.facing,
+                            y: whale.y - 18,
+                            vx: (Math.random() - 0.5) * 65 - 20,
+                            vy: -165 - Math.random() * 80,
+                            size: 3.5 + Math.random() * 2.5,
+                            color: '#e0f2fe',
+                            life: 0.45,
+                            maxLife: 0.45
+                        });
+                    }
+                    spoutTimer = 0.14;
+                }
+            }
+
+            // Blasen-Spur hinter dem schnellen Blauwal
+            bubbleTrailTimer -= dt;
+            if (bubbleTrailTimer <= 0) {
+                spawnBubbles(whale.x - 42 * whale.facing, whale.y + 4, whale.isBoosting ? 3 : 1, -135 * whale.facing);
+                bubbleTrailTimer = whale.isBoosting ? 0.04 : 0.11;
+            }
+
+            // Cooldowns & Timer
+            if (whale.invincibleTimer > 0) whale.invincibleTimer -= dt;
+            if (whale.attackAnimTimer > 0) whale.attackAnimTimer = Math.max(0, whale.attackAnimTimer - dt);
+            if (whale.attackCooldown > 0) {
+                whale.attackCooldown = Math.max(0, whale.attackCooldown - dt);
+                updateAttackButtonUI();
+            }
+            if (ship.hitFlash > 0) ship.hitFlash = Math.max(0, ship.hitFlash - dt);
+            if (ship.sunkTimer > 0) {
+                ship.sunkTimer = Math.max(0, ship.sunkTimer - dt);
+                if (ship.sunkTimer === 0) {
+                    ship.hp = ship.maxHp;
+                    ship.tsunamiPush = -95;
+                    addFloatingText(ship.x + 25, surfaceY - 100, '🚢 NEUES RIESENSCHIFF!', '#fde047');
+                }
+            }
+
+            // Schiff-Position (fällt bei Turbo & Tsunamis zurück)
+            const targetLag = whale.isBoosting ? -62 : 0;
+            ship.lagOffset += (targetLag - ship.lagOffset) * Math.min(1, dt * 2.4);
+            ship.tsunamiPush += (0 - ship.tsunamiPush) * Math.min(1, dt * 0.75);
+            ship.tsunamiLift += (0 - ship.tsunamiLift) * Math.min(1, dt * 3.0);
+            ship.tsunamiTilt += (0 - ship.tsunamiTilt) * Math.min(1, dt * 3.0);
+            if (ship.cautionTimer > 0) ship.cautionTimer = Math.max(0, ship.cautionTimer - dt);
+            ship.x = Math.max(60, ship.baseX + ship.lagOffset + ship.tsunamiPush);
+
+            // --- Tsunamis spawnen & aktualisieren ---
+            tsunamiTimer -= dt;
+            if (tsunamiTimer <= 0) {
+                spawnTsunami();
+                tsunamiTimer = 8.5 + Math.random() * 4.5;
+            }
+
+            let tsunamiNearShip = false;
+            for (let i = tsunamis.length - 1; i >= 0; i--) {
+                const t = tsunamis[i];
+                t.x -= t.speed * dt;
+
+                // Schiff bemerkt den Tsunami frühzeitig und wird vorsichtig
+                if (t.x > ship.x - 140 && t.x < ship.x + 360) {
+                    tsunamiNearShip = true;
+                    ship.cautionTimer = Math.max(ship.cautionTimer, 0.5);
+                }
+
+                // Tsunami hebt das Mega-Schiff hoch und spült es zurück!
+                if (ship.sunkTimer <= 0 && Math.abs(t.x - ship.x) < 95 * ship.scale) {
+                    ship.tsunamiLift = -t.height * 0.52;
+                    ship.tsunamiTilt = -0.22;
+                    if (!t.hitShip) {
+                        t.hitShip = true;
+                        ship.tsunamiPush = Math.max(-115, ship.tsunamiPush - 70);
+                        ship.cautionTimer = 1.8;
+                        screenShake = Math.max(screenShake, 8);
+                        spawnSplash(ship.x + 30 * ship.scale, surfaceY, 20, '#bae6fd');
+                        addFloatingText(ship.x + 15, surfaceY - 110, '🌊 SCHIFF WEGGESPÜLT!', '#7dd3fc');
+                    }
+                }
+
+                // Blauwal: Tief tauchen = sicher (+20m Bonus), zu weit oben = erwischt!
+                if (Math.abs(t.x - whale.x) < 62) {
+                    if (whale.y < surfaceY + 46) {
+                        damageWhale('🌊 TSUNAMI! -1 ❤️');
+                    } else if (!t.dodgedByWhale) {
+                        t.dodgedByWhale = true;
+                        score += 20;
+                        addFloatingText(whale.x, whale.y - 34, '🌊 ABGETAUCHT! +20 m', '#7dd3fc');
+                    }
+                }
+
+                if (t.x + t.width < -160) {
+                    tsunamis.splice(i, 1);
+                }
+            }
+
+            // Bei Tsunami-Gefahr oder wenn das Schiff versenkt ist, pausieren Harpunen & Kanonen
+            if (!tsunamiNearShip && ship.cautionTimer <= 0 && ship.sunkTimer <= 0) {
+                harpoonTimer -= dt;
+                if (harpoonTimer <= 0) {
+                    spawnHarpoonFromShip();
+                    harpoonTimer = Math.max(1.25, 2.35 - timeElapsed * 0.015) + Math.random() * 0.8;
+                }
+
+                cannonTimer -= dt;
+                if (cannonTimer <= 0) {
+                    spawnCannonballFromShip();
+                    cannonTimer = Math.max(1.65, 3.0 - timeElapsed * 0.018) + Math.random() * 1.0;
+                }
+            }
+
+            // Perlen spawnen
+            pearlTimer -= dt;
+            if (pearlTimer <= 0) {
+                spawnPearl();
+                pearlTimer = 2.0 + Math.random() * 2.0;
+            }
+
+            // --- Wasser-Schockwellen (Angriff des Blauwals) aktualisieren ---
+            for (let i = whaleBlasts.length - 1; i >= 0; i--) {
+                const b = whaleBlasts[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.radius += 22 * dt;
+                b.life -= dt;
+
+                if (Math.random() < 0.5) {
+                    spawnBubbles(b.x, b.y, 1, 45);
+                }
+
+                // Zerschmettert anfliegende Harpunen
+                for (let j = harpoons.length - 1; j >= 0; j--) {
+                    const h = harpoons[j];
+                    const dist = Math.hypot(h.x - b.x, h.y - b.y);
+                    if (dist < b.radius + 26) {
+                        spawnSplash(h.x, h.y, 10, '#bae6fd');
+                        score += 10;
+                        addFloatingText(h.x, h.y - 12, '💥 +10 m', '#7dd3fc');
+                        harpoons.splice(j, 1);
+                    }
+                }
+
+                // Zerschmettert anfliegende Kanonenkugeln
+                for (let j = cannonballs.length - 1; j >= 0; j--) {
+                    const cb = cannonballs[j];
+                    const dist = Math.hypot(cb.x - b.x, cb.y - b.y);
+                    if (dist < b.radius + cb.radius + 18) {
+                        spawnSplash(cb.x, cb.y, 12, '#fde047');
+                        score += 10;
+                        addFloatingText(cb.x, cb.y - 12, '💥 +10 m', '#fde047');
+                        cannonballs.splice(j, 1);
+                    }
+                }
+
+                // Treffer am noch größeren Mega-Schiff!
+                const sc = ship.scale;
+                const hitShipHull = ship.sunkTimer <= 0 &&
+                    b.x < ship.x + 146 * sc &&
+                    b.x > ship.x - 142 * sc &&
+                    b.y < surfaceY + 50 * sc &&
+                    b.y > surfaceY - 140 * sc;
+
+                if (hitShipHull) {
+                    const dmg = b.damage || 1;
+                    ship.hp -= dmg;
+                    ship.hitFlash = 0.28;
+                    ship.tsunamiPush = Math.max(-115, ship.tsunamiPush - 38);
+                    ship.cautionTimer = Math.max(ship.cautionTimer, 0.45);
+                    score += 15;
+                    screenShake = Math.max(screenShake, 8.5);
+                    playShipHitSound();
+                    spawnSplash(b.x, b.y, 20, '#fb923c');
+
+                    if (ship.hp <= 0) {
+                        shipsDefeated += 1;
+                        ship.sunkTimer = 4.2;
+                        score += 100;
+                        screenShake = 14;
+                        playShipSinkSound();
+                        spawnSplash(ship.x, surfaceY, 26, '#fde047');
+                        spawnSplash(ship.x + 42 * sc, surfaceY - 20, 22, '#7dd3fc');
+                        if (lives < MAX_LIVES) {
+                            lives += 1;
+                            updateHeartsUI();
+                            addFloatingText(ship.x + 20, surfaceY - 105, '🎉 SCHIFF VERSENKT! +100 m & ❤️', '#fde047');
+                        } else {
+                            addFloatingText(ship.x + 20, surfaceY - 105, `🎉 SCHIFF #${shipsDefeated} VERSENKT! +100 m`, '#fde047');
+                        }
+                    } else {
+                        addFloatingText(b.x, b.y - 18, `💥 -${dmg} SCHADEN! +15 m (${Math.max(0, ship.hp)}/${ship.maxHp})`, '#fde047');
+                    }
+
+                    whaleBlasts.splice(i, 1);
+                    continue;
+                }
+
+                if (b.life <= 0 || b.x < -80 || b.y < -80) {
+                    whaleBlasts.splice(i, 1);
+                }
+            }
+
+            // --- Harpunen aktualisieren ---
+            for (let i = harpoons.length - 1; i >= 0; i--) {
+                const h = harpoons[i];
+                h.x += h.vx * dt;
+                h.y += h.vy * dt;
+                h.life -= dt;
+
+                if (h.life <= 0 || h.x > width + 80 || h.y > height + 40) {
+                    harpoons.splice(i, 1);
+                    continue;
+                }
+
+                const dx = h.x - whale.x;
+                const dy = h.y - whale.y;
+                if ((dx * dx) / (50 * 50) + (dy * dy) / (26 * 26) < 1) {
+                    harpoons.splice(i, 1);
+                    damageWhale('🔱 HARPUNE! -1 ❤️');
+                    if (gameState !== 'PLAYING') return;
+                }
+            }
+
+            // --- Kanonenkugeln aktualisieren ---
+            for (let i = cannonballs.length - 1; i >= 0; i--) {
+                const cb = cannonballs[i];
+                cb.vy += (cb.inWater ? 150 : 390) * dt;
+                cb.x += cb.vx * dt;
+                cb.y += cb.vy * dt;
+                cb.life -= dt;
+
+                if (!cb.inWater && cb.y >= surfaceY) {
+                    cb.inWater = true;
+                    cb.vx *= 0.72;
+                    cb.vy *= 0.45;
+                    spawnSplash(cb.x, surfaceY, 8, '#e0f2fe');
+                }
+
+                if (cb.inWater && Math.random() < 0.35) {
+                    spawnBubbles(cb.x, cb.y, 1, -40);
+                }
+
+                if (cb.life <= 0 || cb.x > width + 60 || cb.y > seabedY + 20) {
+                    cannonballs.splice(i, 1);
+                    continue;
+                }
+
+                const dx = cb.x - whale.x;
+                const dy = cb.y - whale.y;
+                if ((dx * dx) / (52 * 52) + (dy * dy) / (28 * 28) < 1) {
+                    cannonballs.splice(i, 1);
+                    damageWhale('💣 KANONE! -1 ❤️');
+                    if (gameState !== 'PLAYING') return;
+                }
+            }
+
+            // --- Perlen aktualisieren ---
+            for (let i = pearls.length - 1; i >= 0; i--) {
+                const p = pearls[i];
+                p.x -= currentSpeed * 0.62 * dt;
+                p.bobPhase += dt * 4.5;
+                p.y = p.baseY + Math.sin(p.bobPhase) * 9;
+
+                if (p.x < -40) {
+                    pearls.splice(i, 1);
+                    continue;
+                }
+
+                const dx = p.x - whale.x;
+                const dy = p.y - whale.y;
+                if (dx * dx + dy * dy < 50 * 50) {
+                    pearlsCollected += 1;
+                    pearlsDisplay.textContent = String(pearlsCollected);
+                    playPearlSound(p.isGold);
+                    spawnSplash(p.x, p.y, 12, p.isGold ? '#fde047' : '#f0f9ff');
+
+                    if (p.isGold && lives < MAX_LIVES) {
+                        lives += 1;
+                        updateHeartsUI();
+                        addFloatingText(p.x, p.y - 16, '🌟 +1 ❤️', '#fde047');
+                    } else {
+                        whale.turboEnergy = Math.min(100, whale.turboEnergy + 35);
+                        score += 15;
+                        addFloatingText(p.x, p.y - 16, '⚡ +TURBO!', '#7dd3fc');
+                    }
+                    pearls.splice(i, 1);
+                }
+            }
+
+            updateParticles(dt);
+        }
+
+        // --- Zeichenfunktionen ---
+        function drawSkyAndOcean() {
+            // Himmel
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, surfaceY);
+            skyGrad.addColorStop(0, '#0284c7');
+            skyGrad.addColorStop(0.65, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, surfaceY);
+
+            // Sonne
+            const sunX = width - 85;
+            const sunY = 52;
+            const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 64);
+            sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+            sunGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = sunGlow;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 64, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Wolken
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (const c of clouds) {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.scale(c.scale, c.scale);
+                ctx.beginPath();
+                ctx.arc(0, 0, 20, 0, Math.PI * 2);
+                ctx.arc(22, -6, 24, 0, Math.PI * 2);
+                ctx.arc(44, 0, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Tiefer Ozean
+            const seaGrad = ctx.createLinearGradient(0, surfaceY, 0, height);
+            seaGrad.addColorStop(0, '#0284c7');
+            seaGrad.addColorStop(0.45, '#0369a1');
+            seaGrad.addColorStop(1, '#082f49');
+            ctx.fillStyle = seaGrad;
+            ctx.fillRect(0, surfaceY, width, height - surfaceY);
+
+            // Sonnenstrahlen unter Wasser
+            for (const ray of sunRays) {
+                const rx = ((ray.x - bgScroll * 0.12) % (width + 260) + (width + 260)) % (width + 260) - 100;
+                ctx.fillStyle = `rgba(186, 230, 253, ${ray.alpha})`;
+                ctx.beginPath();
+                ctx.moveTo(rx, surfaceY);
+                ctx.lineTo(rx + ray.width, surfaceY);
+                ctx.lineTo(rx + ray.width - 75, seabedY);
+                ctx.lineTo(rx - 95, seabedY);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Meeresboden & Seegras
+            ctx.fillStyle = '#0c4a6e';
+            ctx.fillRect(0, seabedY, width, height - seabedY);
+            ctx.fillStyle = '#155e75';
+            ctx.fillRect(0, seabedY, width, 6);
+
+            const wrapW = Math.max(width + 240, 1400);
+            for (const sw of seaweeds) {
+                let sx = (sw.x - bgScroll * 0.45) % wrapW;
+                if (sx < -30) sx += wrapW;
+                if (sx <= width + 30) {
+                    const sway = Math.sin(waveTime * 2.5 + sw.phase) * 10;
+                    ctx.strokeStyle = sw.color;
+                    ctx.lineWidth = 6;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(sx, seabedY + 4);
+                    ctx.quadraticCurveTo(sx + sway, seabedY - sw.height * 0.5, sx + sway * 1.4, seabedY - sw.height);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function drawWaterSurfaceWaves() {
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            for (let x = 0; x <= width; x += 18) {
+                const y = surfaceY + Math.sin(x * 0.032 + waveTime * 4.2) * 4.5;
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        function drawTsunamis() {
+            for (const t of tsunamis) {
+                ctx.save();
+                ctx.translate(t.x, surfaceY);
+
+                // Riesige Tsunami-Welle
+                const waveGrad = ctx.createLinearGradient(0, -t.height, 0, 28);
+                waveGrad.addColorStop(0, '#7dd3fc');
+                waveGrad.addColorStop(0.45, '#0284c7');
+                waveGrad.addColorStop(1, '#0369a1');
+                ctx.fillStyle = waveGrad;
+                ctx.beginPath();
+                ctx.moveTo(-t.width * 0.55, 22);
+                ctx.quadraticCurveTo(-t.width * 0.42, -t.height * 1.05, 8, -t.height);
+                ctx.quadraticCurveTo(t.width * 0.45, -t.height * 0.55, t.width * 0.58, 22);
+                ctx.closePath();
+                ctx.fill();
+
+                // Schäumender Wellenkamm
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-t.width * 0.34, -t.height * 0.72);
+                ctx.quadraticCurveTo(-8, -t.height * 1.08, 18, -t.height * 0.85);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        function drawBigShip() {
+            // Dicke Rauchwolken aus den zwei Riesenschornsteinen
+            for (const s of smokePuffs) {
+                ctx.fillStyle = `rgba(100, 116, 139, ${Math.max(0, (s.life / s.maxLife) * 0.68)})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            const sc = ship.scale;
+            let sinkOffset = 0;
+            let sinkTilt = 0;
+            if (ship.sunkTimer > 0) {
+                const sinkProgress = ship.sunkTimer > 1.0
+                    ? Math.min(1, (4.2 - ship.sunkTimer) / 1.1)
+                    : ship.sunkTimer;
+                sinkOffset = sinkProgress * 175 * sc;
+                sinkTilt = -sinkProgress * 0.42;
+                ctx.globalAlpha = Math.max(0.15, 1 - sinkProgress * 0.75);
+            }
+
+            const bobY = Math.sin(ship.bobPhase) * 3.5 + ship.tsunamiLift + sinkOffset;
+            const tilt = Math.cos(ship.bobPhase) * 0.028 + ship.tsunamiTilt + sinkTilt;
+            ctx.translate(ship.x, surfaceY + bobY);
+            ctx.rotate(tilt);
+            ctx.scale(sc, sc);
+
+            // Zwei gewaltige Schornsteine
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-58, -124, 28, 52);
+            ctx.fillRect(8, -120, 26, 48);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-58, -112, 28, 10);
+            ctx.fillRect(8, -108, 26, 10);
+
+            // Hoher Radarmast
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(56, -86);
+            ctx.lineTo(56, -134);
+            ctx.moveTo(42, -120);
+            ctx.lineTo(70, -120);
+            ctx.stroke();
+
+            // Oberdeck & Kommandobrücke
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.roundRect(-84, -82, 162, 34, 6);
+            ctx.fill();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.roundRect(-98, -54, 194, 30, 5);
+            ctx.fill();
+
+            // Brückenfenster
+            ctx.fillStyle = '#38bdf8';
+            for (let wx = -72; wx <= 56; wx += 26) {
+                ctx.fillRect(wx, -74, 16, 12);
+            }
+
+            // 4 Crew-Mitglieder an Deck
+            const crewX = [-102, -32, 36, 98];
+            for (const cx of crewX) {
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(cx - 4, -44, 8, 14);
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(cx, -50, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // GIGANTISCHER Schiffsrumpf (noch ein bisschen größer & breiter!)
+            ctx.fillStyle = ship.hitFlash > 0 ? '#ef4444' : '#1e293b';
+            ctx.beginPath();
+            ctx.moveTo(-132, -26);
+            ctx.lineTo(138, -26);
+            ctx.lineTo(116, 26);
+            ctx.lineTo(-114, 26);
+            ctx.closePath();
+            ctx.fill();
+
+            // Roter Unterwasser-Kielstreifen
+            ctx.fillStyle = '#b91c1c';
+            ctx.beginPath();
+            ctx.moveTo(-120, 8);
+            ctx.lineTo(125, 8);
+            ctx.lineTo(116, 26);
+            ctx.lineTo(-114, 26);
+            ctx.closePath();
+            ctx.fill();
+
+            // Gelber Sicherheitsstreifen
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(-124, -22, 250, 4);
+
+            // 5 große Kanonen entlang der Bordwand
+            for (let i = 0; i < ship.cannonOffsets.length; i++) {
+                const cx = ship.cannonOffsets[i];
+                // Kanonen-Luke
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(cx, -9, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Kanonenrohr
+                ctx.fillStyle = '#475569';
+                ctx.beginPath();
+                ctx.roundRect(cx - 2, -14.5, 22, 11, 3);
+                ctx.fill();
+
+                // Goldener Mündungsring
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(cx + 16, -15, 4, 12);
+
+                // Mündungsfeuer beim Abfeuern
+                if (ship.cannonFlashes[i] > 0) {
+                    ctx.fillStyle = '#fb923c';
+                    ctx.beginPath();
+                    ctx.arc(cx + 26, -9, 13, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(cx + 24, -9, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Lebensbalken des riesigen Schiffs
+            if (ship.sunkTimer <= 0) {
+                const hpPct = Math.max(0, ship.hp / ship.maxHp);
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                ctx.beginPath();
+                ctx.roundRect(-64, -148, 128, 13, 6);
+                ctx.fill();
+                ctx.fillStyle = hpPct > 0.4 ? '#ef4444' : '#facc15';
+                ctx.beginPath();
+                ctx.roundRect(-62, -146, 124 * hpPct, 9, 4);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(-64, -148, 128, 13, 6);
+                ctx.stroke();
+            }
+
+            // Warnung über dem Mega-Schiff bei Tsunami
+            if (ship.cautionTimer > 0 && ship.sunkTimer <= 0) {
+                ctx.font = 'bold 16px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fef08a';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 4;
+                const warnMsg = ship.tsunamiLift < -12 ? '😱 TSUNAMI!' : '⚠️ VORSICHT!';
+                ctx.strokeText(warnMsg, 12, -158);
+                ctx.fillText(warnMsg, 12, -158);
+                ctx.textAlign = 'left';
+            }
+
+            ctx.restore();
+        }
+
+        function drawHarpoons() {
+            for (const h of harpoons) {
+                ctx.save();
+                ctx.translate(h.x, h.y);
+                ctx.rotate(h.angle);
+
+                // Seilspur
+                ctx.strokeStyle = 'rgba(254, 243, 199, 0.45)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-48, 0);
+                ctx.lineTo(-14, 0);
+                ctx.stroke();
+
+                // Schaft
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-18, 0);
+                ctx.lineTo(14, 0);
+                ctx.stroke();
+
+                // Spitze
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.moveTo(22, 0);
+                ctx.lineTo(8, -7);
+                ctx.lineTo(11, 0);
+                ctx.lineTo(8, 7);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function drawCannonballs() {
+            for (const cb of cannonballs) {
+                ctx.save();
+                ctx.translate(cb.x, cb.y);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, 0, cb.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#64748b';
+                ctx.beginPath();
+                ctx.arc(-3, -3, cb.radius * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function drawWhaleBlasts() {
+            for (const b of whaleBlasts) {
+                ctx.save();
+                ctx.translate(b.x, b.y);
+                ctx.rotate(b.angle);
+
+                const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, b.radius * 1.45);
+                glow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                glow.addColorStop(0.45, 'rgba(56, 189, 248, 0.85)');
+                glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, b.radius * 1.45, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(0, 0, b.radius * 0.85, -Math.PI * 0.42, Math.PI * 0.42);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#7dd3fc';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(-8, 0, b.radius * 0.65, -Math.PI * 0.38, Math.PI * 0.38);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        function drawPearls() {
+            for (const p of pearls) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+
+                const glow = ctx.createRadialGradient(0, 0, 3, 0, 0, p.radius * 2.2);
+                glow.addColorStop(0, p.isGold ? 'rgba(253, 224, 71, 0.85)' : 'rgba(186, 230, 253, 0.8)');
+                glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius * 2.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = p.isGold ? '#facc15' : '#f0f9ff';
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-p.radius * 0.32, -p.radius * 0.32, p.radius * 0.32, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function drawBlueWhale() {
+            ctx.save();
+            ctx.translate(whale.x, whale.y);
+            ctx.scale(whale.facing, 1);
+            ctx.rotate(whale.tilt);
+
+            if (whale.invincibleTimer > 0 && Math.floor(whale.invincibleTimer * 16) % 2 === 0) {
+                ctx.globalAlpha = 0.48;
+            }
+
+            // Turbo-Aura beim Super-Turbo
+            if (whale.isBoosting) {
+                const aura = ctx.createRadialGradient(0, 0, 18, 0, 0, 74);
+                aura.addColorStop(0, 'rgba(253, 224, 71, 0.42)');
+                aura.addColorStop(0.6, 'rgba(56, 189, 248, 0.25)');
+                aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 76, 38, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Schockwellen-Ring beim Angreifen
+            if (whale.attackAnimTimer > 0) {
+                const p = 1 - whale.attackAnimTimer / 0.28;
+                ctx.strokeStyle = `rgba(186, 230, 253, ${1 - p})`;
+                ctx.lineWidth = 5 * (1 - p * 0.6);
+                ctx.beginPath();
+                ctx.arc(0, 0, 32 + p * 52, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            const tailWag = Math.sin(whale.tailPhase) * 12;
+
+            // Schwanzflosse
+            ctx.fillStyle = '#0369a1';
+            ctx.beginPath();
+            ctx.moveTo(-42, 0);
+            ctx.quadraticCurveTo(-58, -4 + tailWag * 0.4, -70, -18 + tailWag);
+            ctx.quadraticCurveTo(-60, 0 + tailWag * 0.5, -70, 18 + tailWag);
+            ctx.quadraticCurveTo(-58, 4 + tailWag * 0.4, -42, 4);
+            ctx.closePath();
+            ctx.fill();
+
+            // Körper des Blauwals
+            const bodyGrad = ctx.createLinearGradient(0, -28, 0, 26);
+            bodyGrad.addColorStop(0, '#0284c7');
+            bodyGrad.addColorStop(0.55, '#0369a1');
+            bodyGrad.addColorStop(1, '#1e3a8a');
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.ellipse(4, 0, 52, 24, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Heller Bauch mit Wal-Rillen
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.ellipse(10, 13, 38, 10, 0, 0, Math.PI);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.35)';
+            ctx.lineWidth = 1.5;
+            for (let gx = -12; gx <= 34; gx += 8) {
+                ctx.beginPath();
+                ctx.moveTo(gx, 14);
+                ctx.lineTo(gx + 5, 21);
+                ctx.stroke();
+            }
+
+            // Kleine Rückenflosse
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(-18, -21);
+            ctx.quadraticCurveTo(-26, -34, -34, -20);
+            ctx.closePath();
+            ctx.fill();
+
+            // Seitenflosse
+            ctx.fillStyle = '#0ea5e9';
+            ctx.beginPath();
+            ctx.ellipse(6, 14, 16, 7, 0.45 + Math.sin(whale.tailPhase * 0.7) * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Freundliches Auge & Lächeln
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(34, -4, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(35.3, -5.3, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(32, 8);
+            ctx.quadraticCurveTo(44, 10, 52, 4);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawParticlesAndText() {
+            for (const p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                if (p.type === 'bubble') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.font = 'bold 18px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            for (const ft of floatingTexts) {
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+            ctx.textAlign = 'left';
+        }
+
+        function render() {
+            ctx.save();
+            if (screenShake > 0) {
+                ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+            }
+
+            drawSkyAndOcean();
+            drawBigShip();
+            drawWaterSurfaceWaves();
+            drawTsunamis();
+            drawPearls();
+            drawHarpoons();
+            drawCannonballs();
+            drawWhaleBlasts();
+            drawBlueWhale();
+            drawParticlesAndText();
+
+            ctx.restore();
+        }
+
+        // --- Hauptschleife ---
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- Eingaben (Tastatur, Maus, Touch & Buttons) ---
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                keys.up = true;
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                e.preventDefault();
+                keys.down = true;
+            } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                e.preventDefault();
+                keys.left = true;
+            } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                e.preventDefault();
+                keys.right = true;
+            } else if (e.code === 'KeyF' || e.code === 'Enter') {
+                e.preventDefault();
+                if (gameState === 'PLAYING') {
+                    triggerWhaleAttack();
+                } else {
+                    startGame();
+                }
+            } else if (e.code === 'Space') {
+                e.preventDefault();
+                if (gameState !== 'PLAYING') {
+                    startGame();
+                } else {
+                    keys.turbo = true;
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+            else if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+            else if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            else if (e.code === 'Space') keys.turbo = false;
+        });
+
+        function updatePointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            pointerTargetX = ((e.clientX - rect.left) / rect.width) * width;
+            pointerTargetY = ((e.clientY - rect.top) / rect.height) * height;
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            ensureAudio();
+            if (gameState !== 'PLAYING') return;
+            pointerActive = true;
+            updatePointerPos(e);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+            if (!pointerActive) return;
+            updatePointerPos(e);
+        });
+        window.addEventListener('pointerup', () => {
+            pointerActive = false;
+        });
+
+        function bindHoldButton(btn, keyName) {
+            const press = (e) => {
+                e.preventDefault();
+                ensureAudio();
+                keys[keyName] = true;
+                btn.classList.add('pressed');
+            };
+            const release = () => {
+                keys[keyName] = false;
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('pointerdown', press);
+            btn.addEventListener('pointerup', release);
+            btn.addEventListener('pointerleave', release);
+            btn.addEventListener('pointercancel', release);
+        }
+
+        bindHoldButton(leftBtn, 'left');
+        bindHoldButton(rightBtn, 'right');
+        bindHoldButton(upBtn, 'up');
+        bindHoldButton(downBtn, 'down');
+        bindHoldButton(turboBtn, 'turbo');
+
+        attackBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            ensureAudio();
+            triggerWhaleAttack();
+            attackBtn.classList.add('pressed');
+        });
+        const releaseAttackBtn = () => attackBtn.classList.remove('pressed');
+        attackBtn.addEventListener('pointerup', releaseAttackBtn);
+        attackBtn.addEventListener('pointerleave', releaseAttackBtn);
+        attackBtn.addEventListener('pointercancel', releaseAttackBtn);
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        soundBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        window.onload = function () {
+            resizeCanvas();
+            updateHeartsUI();
+            updateTurboUI();
+            updateAttackButtonUI();
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>

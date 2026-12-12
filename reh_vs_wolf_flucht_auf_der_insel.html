@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Reh vs. Wolf: Flucht auf der Insel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 45%, #0f766e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .game-wrapper {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* Kopfbereich / HUD */
+        #hud {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: 20px;
+            padding: 10px 18px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        #hearts-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+            max-width: 300px;
+        }
+
+        .heart {
+            font-size: 1.35rem;
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .heart.lost {
+            opacity: 0.25;
+            transform: scale(0.82);
+            filter: grayscale(1);
+        }
+
+        .stat-pill {
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 14px;
+            padding: 5px 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .stat-value {
+            color: #fde047;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Spielfeld-Container */
+        #game-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            min-height: 290px;
+            max-height: 540px;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+            border: 4px solid rgba(255, 255, 255, 0.35);
+            background: #38bdf8;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Overlays (Start & Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.58);
+            backdrop-filter: blur(6px);
+            padding: 20px;
+            text-align: center;
+            transition: opacity 0.25s ease;
+            z-index: 10;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .card {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(240, 249, 255, 0.94));
+            color: #0f172a;
+            border-radius: 24px;
+            padding: 22px 28px;
+            max-width: 470px;
+            width: 92%;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+            border: 3px solid #38bdf8;
+        }
+
+        .card h1 {
+            font-size: clamp(1.4rem, 3.2vw, 2rem);
+            color: #0369a1;
+            margin-bottom: 8px;
+        }
+
+        .card p {
+            font-size: clamp(0.9rem, 2vw, 1.02rem);
+            line-height: 1.45;
+            color: #334155;
+            margin-bottom: 14px;
+        }
+
+        .tips-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+            text-align: left;
+            font-size: 0.86rem;
+        }
+
+        .tip-item {
+            background: #e0f2fe;
+            border-radius: 12px;
+            padding: 7px 10px;
+            color: #0c4a6e;
+            font-weight: 600;
+        }
+
+        /* Spiel-Buttons */
+        .controls-bar {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 4px 0;
+        }
+
+        .game-btn {
+            font-family: inherit;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #fff;
+            border: none;
+            border-radius: 18px;
+            padding: 13px 24px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25), 0 10px 20px rgba(0, 0, 0, 0.2);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            min-width: 150px;
+        }
+
+        .game-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .game-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(180deg, #f59e0b, #d97706);
+            border: 2px solid #fde68a;
+        }
+
+        .btn-jump {
+            background: linear-gradient(180deg, #38bdf8, #0284c7);
+            border: 2px solid #bae6fd;
+            flex: 1 1 180px;
+            max-width: 240px;
+        }
+
+        .btn-hide {
+            background: linear-gradient(180deg, #22c55e, #15803d);
+            border: 2px solid #bbf7d0;
+            flex: 1 1 180px;
+            max-width: 240px;
+        }
+
+        .btn-hide.active-hiding {
+            background: linear-gradient(180deg, #10b981, #047857);
+            box-shadow: 0 0 18px rgba(52, 211, 153, 0.8), 0 4px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .btn-hide.cooldown {
+            background: linear-gradient(180deg, #64748b, #475569);
+            border-color: #cbd5e1;
+        }
+
+        .btn-sound {
+            background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+            border: 2px solid #ddd6fe;
+            min-width: 56px;
+            padding: 13px 16px;
+        }
+
+        .score-summary {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .summary-box {
+            background: #f0f9ff;
+            border: 2px solid #bae6fd;
+            border-radius: 14px;
+            padding: 8px 16px;
+        }
+
+        .summary-label {
+            font-size: 0.78rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .summary-num {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #0369a1;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 8px;
+            }
+            #hud {
+                padding: 8px 12px;
+                border-radius: 16px;
+            }
+            .tips-grid {
+                grid-template-columns: 1fr;
+            }
+            .game-btn {
+                padding: 12px 16px;
+                font-size: 0.98rem;
+                min-width: 125px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <!-- HUD: Leben, Diamanten, Punkte & Highscore -->
+        <div id="hud">
+            <div class="hud-group">
+                <div id="hearts-container" aria-label="Leben"></div>
+            </div>
+            <div class="hud-group">
+                <div class="stat-pill">💎 <span id="diamonds-display" class="stat-value">0</span></div>
+                <div class="stat-pill">🏃 <span id="score-display" class="stat-value">0</span> m</div>
+                <div class="stat-pill">🏆 <span id="highscore-display" class="stat-value">0</span> m</div>
+            </div>
+        </div>
+
+        <!-- Spielfeld -->
+        <div id="game-container">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Start-Overlay -->
+            <div id="start-overlay" class="overlay">
+                <div class="card">
+                    <h1>🏝️ Reh vs. Wolf</h1>
+                    <p>Fliehe mit deinem turbo-schnellen Reh über die sonnige Insel vor dem langsamen Wolf!</p>
+                    <div class="tips-grid">
+                        <div class="tip-item">⬆️ <strong>Leertaste / Tippen:</strong> Sprung & Doppelsprung</div>
+                        <div class="tip-item">🌿 <strong>↓ / S:</strong> Super-Versteck (4,5s sicher!)</div>
+                        <div class="tip-item">💎 <strong>Diamanten:</strong> +1 Extra-Leben (bis 10 ❤️)</div>
+                        <div class="tip-item">🦅 <strong>Achtung:</strong> Treibholz, Felsen & Krähen!</div>
+                    </div>
+                    <button id="start-btn" class="game-btn btn-primary">▶ Starten</button>
+                </div>
+            </div>
+
+            <!-- Game-Over-Overlay -->
+            <div id="gameover-overlay" class="overlay hidden">
+                <div class="card">
+                    <h1>🐺 Erwischt!</h1>
+                    <p id="gameover-msg">Der Wolf hat dich am Strand eingeholt. Versuch es gleich noch einmal!</p>
+                    <div class="score-summary">
+                        <div class="summary-box">
+                            <div class="summary-label">Distanz</div>
+                            <div id="final-score" class="summary-num">0 m</div>
+                        </div>
+                        <div class="summary-box">
+                            <div class="summary-label">Rekord</div>
+                            <div id="final-highscore" class="summary-num">0 m</div>
+                        </div>
+                        <div class="summary-box">
+                            <div class="summary-label">Diamanten</div>
+                            <div id="final-diamonds" class="summary-num">0</div>
+                        </div>
+                    </div>
+                    <button id="restart-btn" class="game-btn btn-primary">🔄 Nochmal spielen</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Steuerungs-Buttons außerhalb der Canvas -->
+        <div class="controls-bar">
+            <button id="jump-btn" class="game-btn btn-jump">⬆️ Springen</button>
+            <button id="hide-btn" class="game-btn btn-hide">🌿 Verstecken</button>
+            <button id="sound-btn" class="game-btn btn-sound" title="Ton an/aus" aria-label="Ton umschalten">🔊</button>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // --- DOM-Elemente ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('game-container');
+        const heartsContainer = document.getElementById('hearts-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const highscoreDisplay = document.getElementById('highscore-display');
+        const diamondsDisplay = document.getElementById('diamonds-display');
+        const startOverlay = document.getElementById('start-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalHighscoreEl = document.getElementById('final-highscore');
+        const finalDiamondsEl = document.getElementById('final-diamonds');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const jumpBtn = document.getElementById('jump-btn');
+        const hideBtn = document.getElementById('hide-btn');
+        const soundBtn = document.getElementById('sound-btn');
+
+        // --- Spielkonstanten ---
+        const STARTING_LIVES = 5;
+        const MAX_LIVES = 10;
+        const BASE_SPEED = 560; // Turbo-Tempo für das schnelle Reh
+        const MAX_SPEED = 1150;
+        const HIDE_DURATION = 4.5; // Langes, sicheres Insel-Versteck
+        const HIDE_COOLDOWN = 2.5; // Kurze Abklingzeit
+
+        // --- Zustand ---
+        let width = 800;
+        let height = 450;
+        let groundY = 350;
+        let gameState = 'START'; // 'START' | 'PLAYING' | 'GAMEOVER'
+        let lives = STARTING_LIVES;
+        let score = 0;
+        let diamondsCollected = 0;
+        let highScore = 0;
+        let soundEnabled = true;
+
+        try {
+            const saved = localStorage.getItem('reh_insel_highscore');
+            if (saved) highScore = parseInt(saved, 10) || 0;
+        } catch (e) {
+            // localStorage eventuell im iFrame eingeschränkt
+        }
+        highscoreDisplay.textContent = highScore;
+
+        let gameSpeed = BASE_SPEED;
+        let timeElapsed = 0;
+        let lastTimestamp = 0;
+        let screenShake = 0;
+
+        // Parallax-Scrollwerte
+        let bgScrollFar = 0;
+        let bgScrollMid = 0;
+        let bgScrollNear = 0;
+        let groundScroll = 0;
+        let waveTime = 0;
+
+        // Timer für Spawns
+        let obstacleTimer = 1.1;
+        let diamondTimer = 3.2;
+        let hoofDustTimer = 0;
+
+        // Arrays für Objekte & Effekte
+        let obstacles = [];
+        let diamonds = [];
+        let particles = [];
+        let floatingTexts = [];
+        let windLines = [];
+        let shells = [];
+        let clouds = [];
+
+        // --- Web Audio API Synthesizer (keine externen Sound-URLs) ---
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!soundEnabled) return null;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) audioCtx = new AudioContextClass();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                return audioCtx;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.14) {
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const now = ac.currentTime;
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freqStart, now);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            } catch (e) {
+                // Audio-Fehler sicher ignorieren
+            }
+        }
+
+        function playJumpSound(isDouble) {
+            if (isDouble) {
+                playTone(460, 880, 0.14, 'triangle', 0.14);
+            } else {
+                playTone(300, 620, 0.12, 'sine', 0.13);
+            }
+        }
+
+        function playDiamondSound() {
+            playTone(660, 990, 0.12, 'sine', 0.15);
+            setTimeout(() => playTone(990, 1320, 0.18, 'triangle', 0.14), 70);
+        }
+
+        function playHideSound() {
+            playTone(420, 210, 0.18, 'sine', 0.12);
+        }
+
+        function playHitSound() {
+            playTone(200, 70, 0.25, 'sawtooth', 0.16);
+        }
+
+        function playGameOverSound() {
+            playTone(280, 140, 0.25, 'sawtooth', 0.14);
+            setTimeout(() => playTone(160, 75, 0.4, 'sawtooth', 0.14), 220);
+        }
+
+        // --- Spielfiguren ---
+        const deer = {
+            x: 260,
+            y: 0,
+            width: 56,
+            height: 54,
+            vy: 0,
+            gravity: 2950,
+            jumpForce: -910,
+            doubleJumpForce: -820,
+            jumpsLeft: 2,
+            isGrounded: true,
+            runCycle: 0,
+            invincibleTimer: 0,
+            isHiding: false,
+            hideTimer: 0,
+            hideCooldown: 0
+        };
+
+        const wolf = {
+            x: 50,
+            baseX: 50,
+            y: 0,
+            runCycle: 0,
+            lungeTimer: 0,
+            lungeOffset: 0,
+            confusedOffset: 0
+        };
+
+        // --- Initialisierung & Responsive Canvas ---
+        function initDecorations() {
+            shells = [];
+            for (let i = 0; i < 18; i++) {
+                shells.push({
+                    x: Math.random() * 1400,
+                    yOffset: 10 + Math.random() * 36,
+                    size: 4 + Math.random() * 5,
+                    color: ['#fff1f2', '#fef08a', '#fed7aa', '#fbcfe8'][i % 4]
+                });
+            }
+
+            clouds = [];
+            for (let i = 0; i < 6; i++) {
+                clouds.push({
+                    x: Math.random() * 1200,
+                    y: 35 + Math.random() * 85,
+                    scale: 0.7 + Math.random() * 0.65,
+                    speed: 14 + Math.random() * 14
+                });
+            }
+
+            windLines = [];
+            for (let i = 0; i < 8; i++) {
+                windLines.push({
+                    x: Math.random() * 1000,
+                    y: 60 + Math.random() * 260,
+                    len: 45 + Math.random() * 75,
+                    speedMult: 1.2 + Math.random() * 0.6
+                });
+            }
+        }
+
+        function updateWolfBaseX() {
+            // Der Wolf ist sehr langsam und fällt weit hinter das schnelle Reh zurück
+            const effectiveLives = Math.min(STARTING_LIVES, lives);
+            const lostLives = STARTING_LIVES - effectiveLives;
+            const maxGap = Math.min(340, deer.x - 45);
+            const minGap = 155;
+            const gap = maxGap - (lostLives / STARTING_LIVES) * (maxGap - minGap);
+            wolf.baseX = Math.max(14, deer.x - gap);
+            if (gameState !== 'GAMEOVER') {
+                wolf.x = Math.max(8, wolf.baseX + wolf.lungeOffset + wolf.confusedOffset);
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = Math.max(320, Math.floor(rect.width));
+            height = Math.max(240, Math.floor(rect.height));
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            groundY = Math.floor(height * 0.78);
+            deer.x = Math.max(185, Math.min(width * 0.46, 440));
+            if (deer.isGrounded || gameState === 'START') {
+                deer.y = groundY;
+            }
+            updateWolfBaseX();
+            wolf.y = groundY;
+
+            if (shells.length === 0) initDecorations();
+        }
+
+        // --- UI-Updates ---
+        function updateHeartsUI() {
+            heartsContainer.innerHTML = '';
+            const totalSlots = Math.max(STARTING_LIVES, lives);
+            for (let i = 0; i < totalSlots; i++) {
+                const span = document.createElement('span');
+                span.className = 'heart' + (i >= lives ? ' lost' : '');
+                span.textContent = '❤️';
+                heartsContainer.appendChild(span);
+            }
+        }
+
+        function updateHideButtonUI() {
+            hideBtn.classList.remove('active-hiding', 'cooldown');
+            if (deer.isHiding) {
+                hideBtn.classList.add('active-hiding');
+                hideBtn.textContent = `🌴 Versteckt (${deer.hideTimer.toFixed(1)}s)`;
+                hideBtn.disabled = false;
+            } else if (deer.hideCooldown > 0) {
+                hideBtn.classList.add('cooldown');
+                hideBtn.textContent = `⏳ Laden (${deer.hideCooldown.toFixed(1)}s)`;
+                hideBtn.disabled = true;
+            } else {
+                hideBtn.textContent = '🌿 Verstecken';
+                hideBtn.disabled = false;
+            }
+        }
+
+        // --- Partikel & Schwebetexte ---
+        function spawnDust(x, y, count = 5) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x,
+                    y: y - Math.random() * 6,
+                    vx: -60 - Math.random() * 110,
+                    vy: -20 - Math.random() * 60,
+                    size: 3 + Math.random() * 4,
+                    color: '#fde68a',
+                    life: 0.35 + Math.random() * 0.2,
+                    maxLife: 0.55
+                });
+            }
+        }
+
+        function spawnSparkles(x, y, color = '#38bdf8', count = 14) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+                const spd = 80 + Math.random() * 170;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    size: 3 + Math.random() * 4,
+                    color,
+                    life: 0.45 + Math.random() * 0.25,
+                    maxLife: 0.7
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#fde047') {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                life: 1.0,
+                maxLife: 1.0
+            });
+        }
+
+        // --- Aktionen: Springen, Verstecken, Starten ---
+        function handleJump() {
+            if (gameState !== 'PLAYING') return;
+
+            // Falls versteckt: sofort herausspringen mit kurzem Schutzmoment
+            if (deer.isHiding) {
+                deer.isHiding = false;
+                deer.hideTimer = 0;
+                deer.hideCooldown = HIDE_COOLDOWN;
+                deer.invincibleTimer = Math.max(deer.invincibleTimer, 0.45);
+                updateHideButtonUI();
+            }
+
+            if (deer.jumpsLeft > 0) {
+                const isDouble = deer.jumpsLeft === 1;
+                deer.vy = isDouble ? deer.doubleJumpForce : deer.jumpForce;
+                deer.isGrounded = false;
+                deer.jumpsLeft -= 1;
+                playJumpSound(isDouble);
+                spawnDust(deer.x, deer.y, isDouble ? 8 : 6);
+                if (isDouble) {
+                    spawnSparkles(deer.x, deer.y - 10, '#ffffff', 6);
+                }
+            }
+        }
+
+        function handleHide() {
+            if (gameState !== 'PLAYING') return;
+            if (deer.isHiding || deer.hideCooldown > 0) return;
+
+            deer.isHiding = true;
+            deer.hideTimer = HIDE_DURATION;
+            deer.vy = 0;
+            deer.y = groundY;
+            deer.isGrounded = true;
+            deer.jumpsLeft = 2;
+
+            playHideSound();
+            spawnSparkles(deer.x, groundY - 22, '#4ade80', 12);
+            addFloatingText(deer.x, groundY - 68, '🌴 Sicher versteckt!', '#4ade80');
+            updateHideButtonUI();
+        }
+
+        function startGame() {
+            ensureAudio();
+            gameState = 'PLAYING';
+            lives = STARTING_LIVES;
+            score = 0;
+            diamondsCollected = 0;
+            gameSpeed = BASE_SPEED;
+            timeElapsed = 0;
+            screenShake = 0;
+
+            obstacles = [];
+            diamonds = [];
+            particles = [];
+            floatingTexts = [];
+            obstacleTimer = 0.9;
+            diamondTimer = 2.8;
+
+            deer.y = groundY;
+            deer.vy = 0;
+            deer.isGrounded = true;
+            deer.jumpsLeft = 2;
+            deer.invincibleTimer = 0;
+            deer.isHiding = false;
+            deer.hideTimer = 0;
+            deer.hideCooldown = 0;
+
+            wolf.lungeTimer = 0;
+            wolf.lungeOffset = 0;
+            wolf.confusedOffset = 0;
+            updateWolfBaseX();
+
+            scoreDisplay.textContent = '0';
+            diamondsDisplay.textContent = '0';
+            updateHeartsUI();
+            updateHideButtonUI();
+
+            startOverlay.classList.add('hidden');
+            gameoverOverlay.classList.add('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            playGameOverSound();
+            const finalMeters = Math.floor(score);
+            if (finalMeters > highScore) {
+                highScore = finalMeters;
+                highscoreDisplay.textContent = highScore;
+                try {
+                    localStorage.setItem('reh_insel_highscore', String(highScore));
+                } catch (e) {
+                    // ignorieren
+                }
+            }
+            finalScoreEl.textContent = `${finalMeters} m`;
+            finalHighscoreEl.textContent = `${highScore} m`;
+            finalDiamondsEl.textContent = String(diamondsCollected);
+            gameoverOverlay.classList.remove('hidden');
+        }
+
+        // --- Spawner für Hindernisse & Diamanten ---
+        function spawnObstacle() {
+            const roll = Math.random();
+            const difficulty = Math.min(1, timeElapsed / 45);
+
+            // Fliegende Insel-Krähe
+            if (roll < 0.25 + difficulty * 0.14) {
+                const highFly = Math.random() < 0.5;
+                obstacles.push({
+                    type: 'bird',
+                    x: width + 70,
+                    y: groundY - (highFly ? 86 : 44),
+                    width: 44,
+                    height: 28,
+                    wingPhase: Math.random() * Math.PI * 2,
+                    speedBonus: 95 + Math.random() * 65
+                });
+                return;
+            }
+
+            // Treibholz / Palmenstamm
+            if (roll < 0.55) {
+                obstacles.push({
+                    type: 'log',
+                    x: width + 60,
+                    y: groundY,
+                    width: 52 + Math.random() * 14,
+                    height: 36 + Math.random() * 8
+                });
+                // Bei höherer Schwierigkeit manchmal ein Kombo-Stein dahinter
+                if (Math.random() < 0.28 + difficulty * 0.2) {
+                    obstacles.push({
+                        type: 'rock',
+                        x: width + 240 + Math.random() * 70,
+                        y: groundY,
+                        width: 44,
+                        height: 40
+                    });
+                }
+                return;
+            }
+
+            // Insel-Felsen oder stacheliger Kaktus/Dornenbusch
+            const isCactus = Math.random() < 0.5;
+            obstacles.push({
+                type: isCactus ? 'cactus' : 'rock',
+                x: width + 60,
+                y: groundY,
+                width: isCactus ? 38 : 48,
+                height: isCactus ? 52 : 42
+            });
+        }
+
+        function spawnDiamond() {
+            const floatHeight = 65 + Math.random() * 95;
+            diamonds.push({
+                x: width + 60,
+                y: groundY - floatHeight,
+                baseY: groundY - floatHeight,
+                radius: 16,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        // --- Update-Logik ---
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 260 * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 48 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function update(dt) {
+            waveTime += dt;
+
+            // Wolken bewegen
+            for (const c of clouds) {
+                c.x -= c.speed * dt;
+                if (c.x < -140) c.x = width + 140;
+            }
+
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - dt * 28);
+            }
+
+            if (gameState === 'START') {
+                bgScrollFar += 26 * dt;
+                bgScrollMid += 62 * dt;
+                bgScrollNear += 125 * dt;
+                groundScroll += 195 * dt;
+                deer.runCycle += dt * 14;
+                wolf.runCycle += dt * 5.2;
+                return;
+            }
+
+            if (gameState === 'GAMEOVER') {
+                // Wolf trottet langsam bis zum Reh auf
+                wolf.x += (deer.x - 18 - wolf.x) * Math.min(1, dt * 2.8);
+                wolf.runCycle += dt * 6.5;
+                updateParticles(dt);
+                return;
+            }
+
+            // --- PLAYING ---
+            timeElapsed += dt;
+            gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + timeElapsed * 13.5);
+
+            // Distanz & Punkte
+            score += (gameSpeed * dt) / 38;
+            scoreDisplay.textContent = String(Math.floor(score));
+
+            // Parallax
+            bgScrollFar += gameSpeed * 0.08 * dt;
+            bgScrollMid += gameSpeed * 0.24 * dt;
+            bgScrollNear += gameSpeed * 0.55 * dt;
+            groundScroll += gameSpeed * dt;
+
+            // Windlinien für schnelles Gefühl
+            for (const wl of windLines) {
+                wl.x -= gameSpeed * wl.speedMult * dt;
+                if (wl.x + wl.len < 0) {
+                    wl.x = width + Math.random() * 200;
+                    wl.y = 50 + Math.random() * (groundY - 70);
+                }
+            }
+
+            // Reh-Physik
+            if (!deer.isGrounded) {
+                deer.vy += deer.gravity * dt;
+                deer.y += deer.vy * dt;
+                if (deer.y >= groundY) {
+                    deer.y = groundY;
+                    deer.vy = 0;
+                    deer.isGrounded = true;
+                    deer.jumpsLeft = 2;
+                    spawnDust(deer.x, groundY, 5);
+                }
+            }
+
+            // Lauf-Staub unter den Hufen (wenn nicht versteckt)
+            if (deer.isGrounded && !deer.isHiding) {
+                hoofDustTimer -= dt;
+                if (hoofDustTimer <= 0) {
+                    spawnDust(deer.x - 16, groundY, 2);
+                    hoofDustTimer = 0.06;
+                }
+            }
+
+            deer.runCycle += dt * (19 + (gameSpeed - BASE_SPEED) * 0.022);
+            if (deer.invincibleTimer > 0) deer.invincibleTimer -= dt;
+
+            // Versteck-Timer
+            if (deer.isHiding) {
+                deer.hideTimer -= dt;
+                if (deer.hideTimer <= 0) {
+                    deer.isHiding = false;
+                    deer.hideTimer = 0;
+                    deer.hideCooldown = HIDE_COOLDOWN;
+                    deer.invincibleTimer = 0.65; // Kurzer Schutzmoment beim Herauskommen
+                    spawnSparkles(deer.x, groundY - 24, '#fde047', 8);
+                }
+                updateHideButtonUI();
+            } else if (deer.hideCooldown > 0) {
+                deer.hideCooldown = Math.max(0, deer.hideCooldown - dt);
+                updateHideButtonUI();
+            }
+
+            // Wolf-Animation (sehr langsames Lauftempo) & Verwirrung
+            const wolfSpeedFactor = deer.isHiding ? 0.25 : 1.0;
+            wolf.runCycle += dt * (5.8 + (gameSpeed - BASE_SPEED) * 0.005) * wolfSpeedFactor;
+            const targetConfusedOffset = deer.isHiding ? -185 : 0;
+            const catchupRate = deer.isHiding ? 5.5 : 0.45;
+            wolf.confusedOffset += (targetConfusedOffset - wolf.confusedOffset) * Math.min(1, dt * catchupRate);
+
+            updateWolfBaseX();
+            if (wolf.lungeTimer > 0) {
+                wolf.lungeTimer -= dt;
+                const progress = 1 - wolf.lungeTimer / 1.0;
+                wolf.lungeOffset = Math.sin(progress * Math.PI) * 24;
+            } else {
+                wolf.lungeOffset = 0;
+            }
+            wolf.x = Math.max(8, wolf.baseX + wolf.lungeOffset + wolf.confusedOffset);
+
+            // Hindernisse spawnen
+            obstacleTimer -= dt;
+            if (obstacleTimer <= 0) {
+                spawnObstacle();
+                const minGap = Math.max(0.58, 1.15 - (gameSpeed - BASE_SPEED) / 850);
+                obstacleTimer = minGap + Math.random() * 0.6;
+            }
+
+            // Diamanten spawnen
+            diamondTimer -= dt;
+            if (diamondTimer <= 0) {
+                spawnDiamond();
+                diamondTimer = 4.2 + Math.random() * 3.5;
+            }
+
+            // Reh-Hitbox (etwas gnädiger als die Grafik)
+            const deerBox = {
+                left: deer.x - 18,
+                right: deer.x + 18,
+                top: deer.y - 44,
+                bottom: deer.y - 4
+            };
+
+            // Hindernisse aktualisieren & Kollision prüfen
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const ob = obstacles[i];
+                const speed = ob.type === 'bird' ? gameSpeed + ob.speedBonus : gameSpeed;
+                ob.x -= speed * dt;
+                if (ob.type === 'bird') {
+                    ob.wingPhase += dt * 15;
+                }
+
+                if (ob.x + ob.width < -80) {
+                    obstacles.splice(i, 1);
+                    continue;
+                }
+
+                // Wenn das Reh versteckt oder kurz unverwundbar ist, ziehen Hindernisse sicher vorbei
+                if (deer.isHiding || deer.invincibleTimer > 0) continue;
+
+                const obBox = ob.type === 'bird'
+                    ? {
+                        left: ob.x - ob.width * 0.4,
+                        right: ob.x + ob.width * 0.4,
+                        top: ob.y - ob.height * 0.4,
+                        bottom: ob.y + ob.height * 0.4
+                    }
+                    : {
+                        left: ob.x - ob.width * 0.38,
+                        right: ob.x + ob.width * 0.38,
+                        top: ob.y - ob.height + 6,
+                        bottom: ob.y
+                    };
+
+                const hit = deerBox.right > obBox.left &&
+                            deerBox.left < obBox.right &&
+                            deerBox.bottom > obBox.top &&
+                            deerBox.top < obBox.bottom;
+
+                if (hit) {
+                    lives -= 1;
+                    updateHeartsUI();
+                    deer.invincibleTimer = 1.25;
+                    wolf.lungeTimer = 1.0;
+                    screenShake = 10;
+                    playHitSound();
+                    spawnSparkles(deer.x, deer.y - 25, '#ef4444', 14);
+                    addFloatingText(deer.x, deer.y - 58, '-1 ❤️', '#f87171');
+                    obstacles.splice(i, 1);
+
+                    if (lives <= 0) {
+                        triggerGameOver();
+                        return;
+                    }
+                }
+            }
+
+            // Diamanten aktualisieren & einsammeln
+            for (let i = diamonds.length - 1; i >= 0; i--) {
+                const d = diamonds[i];
+                d.x -= gameSpeed * dt;
+                d.bobPhase += dt * 5;
+                d.y = d.baseY + Math.sin(d.bobPhase) * 8;
+
+                if (d.x < -50) {
+                    diamonds.splice(i, 1);
+                    continue;
+                }
+
+                const dx = d.x - deer.x;
+                const dy = d.y - (deer.y - 28);
+                if (dx * dx + dy * dy < 38 * 38) {
+                    diamondsCollected += 1;
+                    diamondsDisplay.textContent = String(diamondsCollected);
+                    playDiamondSound();
+                    spawnSparkles(d.x, d.y, '#38bdf8', 18);
+
+                    if (lives < MAX_LIVES) {
+                        lives += 1;
+                        updateHeartsUI();
+                        addFloatingText(d.x, d.y - 16, '💎 +1 ❤️', '#38bdf8');
+                    } else {
+                        score += 25;
+                        addFloatingText(d.x, d.y - 16, '💎 +25m!', '#fde047');
+                    }
+                    diamonds.splice(i, 1);
+                }
+            }
+
+            updateParticles(dt);
+        }
+
+        // --- Zeichenfunktionen (Tropische Insel) ---
+        function drawSkyAndSun() {
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            skyGrad.addColorStop(0, '#0284c7');
+            skyGrad.addColorStop(0.55, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, groundY);
+
+            // Warme Insel-Sonne
+            const sunX = width - 90;
+            const sunY = 68;
+            const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 72);
+            sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+            sunGlow.addColorStop(0.5, 'rgba(253, 224, 71, 0.35)');
+            sunGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = sunGlow;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 72, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 30, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Wolken
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (const c of clouds) {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.scale(c.scale, c.scale);
+                ctx.beginPath();
+                ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                ctx.arc(22, -6, 26, 0, Math.PI * 2);
+                ctx.arc(46, 0, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function drawOceanAndIslands() {
+            const horizonY = groundY - 62;
+
+            // Ferne kleine Inseln am Horizont
+            const islandSpacing = 360;
+            const farOffset = bgScrollFar % islandSpacing;
+            ctx.fillStyle = '#0d9488';
+            for (let x = -farOffset - islandSpacing; x < width + islandSpacing; x += islandSpacing) {
+                ctx.beginPath();
+                ctx.ellipse(x + 120, horizonY + 4, 78, 22, 0, Math.PI, 0);
+                ctx.fill();
+            }
+
+            // Glitzerndes Meer
+            const seaGrad = ctx.createLinearGradient(0, horizonY, 0, groundY);
+            seaGrad.addColorStop(0, '#0284c7');
+            seaGrad.addColorStop(0.65, '#06b6d4');
+            seaGrad.addColorStop(1, '#67e8f9');
+            ctx.fillStyle = seaGrad;
+            ctx.fillRect(0, horizonY, width, groundY - horizonY);
+
+            // Sanfte Wellenlinien
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = 2.5;
+            for (let row = 0; row < 3; row++) {
+                const wy = horizonY + 14 + row * 16;
+                ctx.beginPath();
+                for (let x = 0; x <= width; x += 28) {
+                    const y = wy + Math.sin(x * 0.03 + waveTime * 3.2 + row) * 3;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function drawPalmTrees() {
+            const spacing = 270;
+            const offset = bgScrollNear % spacing;
+
+            for (let x = -offset - spacing; x < width + spacing; x += spacing) {
+                const baseX = x + 110;
+                const baseY = groundY + 4;
+
+                ctx.save();
+                ctx.translate(baseX, baseY);
+
+                // Geschwungener Palmenstamm
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = 13;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(18, -60, 6, -125);
+                ctx.stroke();
+
+                // Palmenwedel
+                ctx.translate(6, -125);
+                const angles = [-2.5, -1.8, -0.9, -0.2, 0.4, 2.7];
+                ctx.fillStyle = '#15803d';
+                for (const a of angles) {
+                    ctx.save();
+                    ctx.rotate(a + Math.sin(waveTime * 2 + x) * 0.05);
+                    ctx.beginPath();
+                    ctx.ellipse(26, 0, 32, 9, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Kokosnüsse
+                ctx.fillStyle = '#78350f';
+                ctx.beginPath();
+                ctx.arc(-5, 6, 5.5, 0, Math.PI * 2);
+                ctx.arc(5, 8, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function drawGround() {
+            // Goldener Sandstrand
+            const sandGrad = ctx.createLinearGradient(0, groundY, 0, height);
+            sandGrad.addColorStop(0, '#fde047');
+            sandGrad.addColorStop(0.25, '#facc15');
+            sandGrad.addColorStop(1, '#eab308');
+            ctx.fillStyle = sandGrad;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            // Oberkante Strand + kleine Grashalme
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(0, groundY, width, 6);
+
+            // Scrollende Muscheln & Steinchen
+            const wrapW = Math.max(width + 200, 1200);
+            for (const s of shells) {
+                let sx = (s.x - groundScroll) % wrapW;
+                if (sx < -20) sx += wrapW;
+                if (sx <= width + 20) {
+                    ctx.fillStyle = s.color;
+                    ctx.beginPath();
+                    ctx.ellipse(sx, groundY + s.yOffset, s.size, s.size * 0.65, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawWindLines() {
+            if (gameState !== 'PLAYING' || deer.isHiding) return;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+            ctx.lineWidth = 2;
+            for (const wl of windLines) {
+                ctx.beginPath();
+                ctx.moveTo(wl.x, wl.y);
+                ctx.lineTo(wl.x + wl.len, wl.y);
+                ctx.stroke();
+            }
+        }
+
+        function drawObstacles() {
+            for (const ob of obstacles) {
+                ctx.save();
+                ctx.translate(ob.x, ob.y);
+
+                if (ob.type === 'log') {
+                    // Treibholzstamm
+                    ctx.fillStyle = '#78350f';
+                    ctx.beginPath();
+                    ctx.roundRect(-ob.width / 2, -ob.height, ob.width, ob.height, 10);
+                    ctx.fill();
+                    ctx.fillStyle = '#b45309';
+                    ctx.beginPath();
+                    ctx.ellipse(ob.width / 2 - 4, -ob.height / 2, 7, ob.height / 2 - 2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (ob.type === 'rock') {
+                    // Inselfelsen
+                    ctx.fillStyle = '#64748b';
+                    ctx.beginPath();
+                    ctx.moveTo(-ob.width / 2, 0);
+                    ctx.lineTo(-ob.width * 0.35, -ob.height * 0.85);
+                    ctx.lineTo(0, -ob.height);
+                    ctx.lineTo(ob.width * 0.38, -ob.height * 0.72);
+                    ctx.lineTo(ob.width / 2, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.moveTo(-ob.width * 0.25, -ob.height * 0.78);
+                    ctx.lineTo(0, -ob.height);
+                    ctx.lineTo(ob.width * 0.12, -ob.height * 0.45);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (ob.type === 'cactus') {
+                    // Stacheliger Insel-Kaktus
+                    ctx.fillStyle = '#15803d';
+                    ctx.beginPath();
+                    ctx.roundRect(-10, -ob.height, 20, ob.height, 9);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.roundRect(-22, -ob.height * 0.7, 14, 9, 5);
+                    ctx.roundRect(-22, -ob.height * 0.88, 9, 22, 5);
+                    ctx.roundRect(8, -ob.height * 0.55, 14, 9, 5);
+                    ctx.roundRect(13, -ob.height * 0.75, 9, 24, 5);
+                    ctx.fill();
+                    // Rote Blüte oben
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(0, -ob.height - 2, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (ob.type === 'bird') {
+                    // Fliegende Krähe
+                    const flap = Math.sin(ob.wingPhase) * 14;
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 20, 10, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Flügel
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(-4, -2);
+                    ctx.quadraticCurveTo(4, -18 + flap, 14, -10 + flap);
+                    ctx.stroke();
+                    // Schnabel & Auge
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.moveTo(-19, -2);
+                    ctx.lineTo(-29, 2);
+                    ctx.lineTo(-19, 5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(-12, -3, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        function drawDiamonds() {
+            for (const d of diamonds) {
+                ctx.save();
+                ctx.translate(d.x, d.y);
+
+                // Glitzer-Aura
+                const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+                glow.addColorStop(0, 'rgba(56, 189, 248, 0.8)');
+                glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Diamant-Form
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.moveTo(0, -16);
+                ctx.lineTo(14, -4);
+                ctx.lineTo(0, 16);
+                ctx.lineTo(-14, -4);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#bae6fd';
+                ctx.beginPath();
+                ctx.moveTo(0, -16);
+                ctx.lineTo(7, -4);
+                ctx.lineTo(0, 16);
+                ctx.lineTo(-7, -4);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function drawDeer() {
+            ctx.save();
+            ctx.translate(deer.x, deer.y);
+
+            // Blinken bei kurzer Unverwundbarkeit
+            if (deer.invincibleTimer > 0 && Math.floor(deer.invincibleTimer * 16) % 2 === 0 && !deer.isHiding) {
+                ctx.globalAlpha = 0.5;
+            }
+
+            if (deer.isHiding) {
+                // Super-Versteck: riesiger tropischer Inselbusch mit Hibiskusblüten
+                ctx.fillStyle = '#1b4332';
+                ctx.beginPath();
+                ctx.arc(0, -24, 34, 0, Math.PI * 2);
+                ctx.arc(-26, -16, 22, 0, Math.PI * 2);
+                ctx.arc(26, -16, 22, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#2d6a4f';
+                ctx.beginPath();
+                ctx.arc(-16, -18, 18, 0, Math.PI * 2);
+                ctx.arc(14, -22, 21, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Große Palmen- & Farnblätter als Tarnung
+                ctx.fillStyle = '#52b788';
+                ctx.beginPath();
+                ctx.ellipse(-12, -32, 16, 6.5, -0.45, 0, Math.PI * 2);
+                ctx.ellipse(15, -30, 15, 6, 0.4, 0, Math.PI * 2);
+                ctx.ellipse(0, -40, 14, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tropische Hibiskusblüten
+                const blooms = [[-22, -24, '#ff595e'], [20, -22, '#ffca3a'], [-4, -44, '#ff85a1']];
+                for (const [bx, by, col] of blooms) {
+                    ctx.fillStyle = col;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Hervorlugende Reh-Augen
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(6, -20, 4.2, 0, Math.PI * 2);
+                ctx.arc(16, -20, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(7.5, -20, 2.2, 0, Math.PI * 2);
+                ctx.arc(17.5, -20, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Versteck-Restzeitbalken über dem Busch
+                const pct = Math.max(0, deer.hideTimer / HIDE_DURATION);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+                ctx.beginPath();
+                ctx.roundRect(-26, -62, 52, 7, 4);
+                ctx.fill();
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.roundRect(-25, -61, 50 * pct, 5, 3);
+                ctx.fill();
+
+                ctx.restore();
+                return;
+            }
+
+            // Lauf-Bewegung des Rehs
+            const legSwing = deer.isGrounded ? Math.sin(deer.runCycle) * 14 : 10;
+            const bodyBob = deer.isGrounded ? Math.abs(Math.cos(deer.runCycle)) * -4 : -2;
+
+            ctx.translate(0, bodyBob);
+
+            // Hinterbeine
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-14, -20);
+            ctx.lineTo(-18 - legSwing * 0.7, -2);
+            ctx.moveTo(12, -20);
+            ctx.lineTo(14 + legSwing * 0.7, -2);
+            ctx.stroke();
+
+            // Körper
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath();
+            ctx.ellipse(0, -26, 22, 13, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Weiße Reh-Flecken auf dem Rücken
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath();
+            ctx.arc(-8, -30, 3, 0, Math.PI * 2);
+            ctx.arc(0, -32, 2.6, 0, Math.PI * 2);
+            ctx.arc(-13, -25, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Weißes Schwänzchen
+            ctx.fillStyle = '#fffbeb';
+            ctx.beginPath();
+            ctx.ellipse(-22, -29, 6, 4, -0.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vorderbeine
+            ctx.strokeStyle = '#b45309';
+            ctx.beginPath();
+            ctx.moveTo(-10, -18);
+            ctx.lineTo(-10 + legSwing, -2);
+            ctx.moveTo(14, -18);
+            ctx.lineTo(16 - legSwing, -2);
+            ctx.stroke();
+
+            // Hals & Kopf
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath();
+            ctx.roundRect(12, -45, 11, 22, 5);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.ellipse(22, -46, 12, 9, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ohren
+            ctx.fillStyle = '#b45309';
+            ctx.beginPath();
+            ctx.ellipse(14, -56, 4.5, 9, -0.45, 0, Math.PI * 2);
+            ctx.ellipse(20, -57, 4.5, 9, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Auge & Nase
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(25, -48, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(25.8, -48.8, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(33, -45, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawWolf() {
+            ctx.save();
+            ctx.translate(wolf.x, wolf.y);
+
+            const legSwing = Math.sin(wolf.runCycle) * 11;
+            const bodyBob = Math.abs(Math.cos(wolf.runCycle)) * -3;
+            ctx.translate(0, bodyBob);
+
+            // Buschiger Schwanz
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.ellipse(-30, -24, 15, 6.5, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Beine (langsames Trotten)
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-16, -18);
+            ctx.lineTo(-18 - legSwing, -2);
+            ctx.moveTo(14, -18);
+            ctx.lineTo(16 + legSwing, -2);
+            ctx.stroke();
+
+            // Körper
+            ctx.fillStyle = '#64748b';
+            ctx.beginPath();
+            ctx.ellipse(0, -26, 28, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hellgrauer Bauch
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.ellipse(2, -19, 18, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vorderbeine
+            ctx.strokeStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(-10, -18);
+            ctx.lineTo(-10 + legSwing, -2);
+            ctx.moveTo(18, -18);
+            ctx.lineTo(18 - legSwing, -2);
+            ctx.stroke();
+
+            // Kopf & Schnauze
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.ellipse(24, -38, 15, 12, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Spitze Ohren
+            ctx.beginPath();
+            ctx.moveTo(14, -46);
+            ctx.lineTo(18, -59);
+            ctx.lineTo(24, -48);
+            ctx.moveTo(22, -47);
+            ctx.lineTo(27, -58);
+            ctx.lineTo(31, -46);
+            ctx.fill();
+
+            // Schnauze
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.ellipse(36, -35, 9, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hechelnde Zunge (weil er so langsam ist und außer Puste kommt)
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.ellipse(37, -29 + Math.sin(waveTime * 10) * 1.5, 3.5, 5, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Gelbes Wolf-Auge
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(28, -40, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(29, -40, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Schweißtropfen
+            ctx.fillStyle = '#38bdf8';
+            const dropY = -50 + ((waveTime * 22) % 14);
+            ctx.beginPath();
+            ctx.arc(12, dropY, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Verwirrtes "???" wenn das Reh versteckt ist
+            if (deer.isHiding) {
+                ctx.font = 'bold 22px Fredoka, sans-serif';
+                ctx.fillStyle = '#fde047';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 4;
+                const qText = '???';
+                ctx.strokeText(qText, 12, -68 + Math.sin(waveTime * 8) * 4);
+                ctx.fillText(qText, 12, -68 + Math.sin(waveTime * 8) * 4);
+            }
+
+            ctx.restore();
+        }
+
+        function drawParticlesAndText() {
+            for (const p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.font = 'bold 18px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            for (const ft of floatingTexts) {
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+            ctx.textAlign = 'left';
+        }
+
+        function render() {
+            ctx.save();
+            if (screenShake > 0) {
+                const sx = (Math.random() - 0.5) * screenShake;
+                const sy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            drawSkyAndSun();
+            drawOceanAndIslands();
+            drawPalmTrees();
+            drawGround();
+            drawWindLines();
+            drawObstacles();
+            drawDiamonds();
+            drawWolf();
+            drawDeer();
+            drawParticlesAndText();
+
+            ctx.restore();
+        }
+
+        // --- Haupt-Animationsschleife ---
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+            lastTimestamp = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- Eingaben (Tastatur, Maus & Touch) ---
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                if (gameState === 'PLAYING') handleJump();
+                else startGame();
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                e.preventDefault();
+                handleHide();
+            }
+        });
+
+        // Tippen/Klicken direkt auf die Spielfläche lässt das Reh springen
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (gameState === 'PLAYING') handleJump();
+        });
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        jumpBtn.addEventListener('click', handleJump);
+        hideBtn.addEventListener('click', handleHide);
+
+        soundBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Start nach vollständigem Laden
+        window.onload = function () {
+            resizeCanvas();
+            updateHeartsUI();
+            updateHideButtonUI();
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>
